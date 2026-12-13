@@ -1,0 +1,350 @@
+import { auth, db, ADMINS, login, logout, onAuthStateChanged, doc, getDoc, getDocs, setDoc, deleteDoc,
+  collection, writeBatch, onSnapshot, serverTimestamp } from './firebase.js';
+
+/* ---------- helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (a, b) => (a != null && b) ? Math.round(1000 * a / b) / 10 : null;
+const fmtPct = v => v == null ? '–' : v.toLocaleString('nl-BE', { maximumFractionDigits: 1 }) + '%';
+const key = n => (n || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const fmtDate = d => d ? new Date(d).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+let unsub = []; const cleanup = () => { unsub.forEach(f => f()); unsub = []; };
+
+/* ---------- state ---------- */
+const S = { user: null, role: null, editions: null, songs: null };
+const isAdmin = () => S.role === 'admin';
+
+async function loadEditions(force) {
+  if (S.editions && !force) return S.editions;
+  const snap = await getDocs(collection(db, 'editions'));
+  S.editions = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.year - a.year);
+  return S.editions;
+}
+async function loadSongs() {
+  if (S.songs) return S.songs;
+  const snap = await getDocs(collection(db, 'archive'));
+  S.songs = [];
+  snap.docs.forEach(d => { const { year, songs = [] } = d.data(); songs.forEach(s => S.songs.push({ ...s, year })); });
+  return S.songs;
+}
+const activeEdition = () => (S.editions || []).find(e => e.status !== 'archief');
+function songPct(s, teams) {
+  const p = [s.okA, s.okT].filter(v => typeof v === 'number');
+  return p.length && teams ? Math.round(100 * p.reduce((a, b) => a + b, 0) / p.length / teams) : null;
+}
+
+/* ---------- auth ---------- */
+onAuthStateChanged(auth, async user => {
+  S.user = user; S.role = null; S.editions = null; S.songs = null;
+  if (!user) return renderLogin();
+  const mail = (user.email || '').toLowerCase();
+  if (ADMINS.includes(mail)) S.role = 'admin';
+  else {
+    try { const m = await getDoc(doc(db, 'members', mail)); if (m.exists()) S.role = 'lid'; } catch (e) { /* geen toegang */ }
+  }
+  if (!S.role) return renderNoAccess(mail);
+  $('#nav').hidden = false; $('#userBtn').hidden = false;
+  $('#userBtn').textContent = `${user.displayName?.split(' ')[0] || mail} · ${S.role === 'admin' ? 'beheer' : 'lid'} · uitloggen`;
+  document.querySelectorAll('[data-admin]').forEach(el => el.hidden = !isAdmin());
+  route();
+});
+$('#userBtn').onclick = () => logout();
+
+function renderLogin() {
+  $('#nav').hidden = true; $('#userBtn').hidden = true;
+  app.innerHTML = `<div class="login">
+    <div class="big">KIPZ<span>.</span></div>
+    <p class="muted">De quiz-app van het KIPZ-team: matrix, kassa, jury en tien jaar archief.</p>
+    <button class="btn" id="loginBtn">Inloggen met Google</button></div>`;
+  $('#loginBtn').onclick = () => login().catch(e => toast('Inloggen mislukt: ' + e.code));
+}
+function renderNoAccess(mail) {
+  $('#nav').hidden = true; $('#userBtn').hidden = false; $('#userBtn').textContent = 'uitloggen';
+  app.innerHTML = `<div class="login"><h1>Geen toegang</h1>
+    <p>Je bent ingelogd als <b>${esc(mail)}</b>, maar dit adres staat niet in het KIPZ-team.</p>
+    <p class="muted">Vraag Maxim om je toe te voegen.</p></div>`;
+}
+
+/* ---------- router ---------- */
+const routes = {
+  '': viewHome, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
+  nummers: viewNummers, ploegen: viewPloegen, beheer: viewBeheer
+};
+async function route() {
+  if (!S.role) return;
+  cleanup();
+  const [name, ...args] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + (name || '')));
+  const fn = routes[name] || viewHome;
+  app.innerHTML = '<p class="muted center">Laden…</p>';
+  try { await fn(...args); } catch (e) { console.error(e); app.innerHTML = `<div class="card"><h2>Er ging iets mis</h2><p class="muted">${esc(e.message)}</p></div>`; }
+  window.scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+
+/* ---------- views ---------- */
+async function viewHome() {
+  const eds = await loadEditions();
+  const act = activeEdition();
+  const arch = eds.filter(e => e.status === 'archief');
+  const last = arch[0];
+  app.innerHTML = `
+    <h1>Hallo ${esc(S.user.displayName?.split(' ')[0] || '')} 👋</h1>
+    ${act ? `<div class="card" style="border-color:var(--red)">
+      <span class="pill red">volgende editie</span>
+      <div class="year" style="margin-top:.4rem">${act.year}</div>
+      <div class="title">${esc(act.title)}</div>
+      <p class="muted">${esc(fmtDate(act.date) || 'datum nog te bepalen')}${act.venue ? ' · ' + esc(act.venue) : ''}</p>
+      <a class="btn small" href="#/ploegen">Ploegen</a></div>`
+      : `<div class="card"><p>Er is nog geen nieuwe editie aangemaakt.</p>${isAdmin() ? '<a class="btn small" href="#/beheer">Maak editie aan</a>' : ''}</div>`}
+    <div class="stats">
+      <div class="stat"><b>${arch.length}</b>edities</div>
+      <div class="stat"><b>${arch.reduce((a, e) => a + (e.songCount || 0), 0)}</b>nummers</div>
+      <div class="stat"><b>${new Set(arch.flatMap(e => (e.ranking || []).map(t => t.key))).size}</b>ploegen (sinds 2022)</div>
+    </div>
+    ${last ? `<h2>Laatste editie</h2><a class="card" href="#/editie/${last.year}">
+      <div class="year">${last.year}</div><div class="title">${esc(last.title)}</div>
+      <p>🏆 ${esc(last.winner)} · ${last.winScore}/${last.maxPoints}</p></a>`
+      : (isAdmin() ? `<div class="card"><p>Het archief is nog leeg.</p><a class="btn small" href="#/beheer">Archief importeren</a></div>` : '')}`;
+}
+
+function hallOfFame(eds) {
+  const T = {};
+  const get = (k, name) => (T[k] ||= { key: k, name, wins: 0, podium: 0, played: 0, best: null, years: [] });
+  for (const e of eds) {
+    if (e.ranking?.length) {
+      for (const t of e.ranking) {
+        const r = get(t.key, t.name); r.name = t.name; r.played++; r.years.push(e.year);
+        if (t.rank <= 3) r.podium++;
+        if (t.rank === 1) r.wins++;
+        const p = pct(t.total, e.maxPoints); if (p != null && (r.best == null || p > r.best)) r.best = p;
+      }
+    } else if (e.winner) {
+      const r = get(e.winnerKey || key(e.winner), e.winner); r.wins++; r.podium++; r.years.push(e.year);
+    }
+  }
+  return Object.values(T).filter(t => t.podium).sort((a, b) => b.wins - a.wins || b.podium - a.podium || (b.best || 0) - (a.best || 0));
+}
+
+async function viewArchief() {
+  const eds = (await loadEditions()).filter(e => e.status === 'archief');
+  const hof = hallOfFame(eds);
+  app.innerHTML = `<h1>Archief</h1>
+    <div class="grid">${eds.map(e => `<a class="card" href="#/editie/${e.year}">
+      <div class="year">${e.year}</div><div class="title">${esc(e.title)}</div>
+      <p class="small muted">${esc(fmtDate(e.date))} · ${esc(e.venue || '')} · ${e.teams || '?'} ploegen</p>
+      <p>🏆 ${esc(e.winner)} <span class="muted">${e.winScore ?? ''}${e.maxPoints ? '/' + e.maxPoints : ''}</span></p>
+      ${e.hasRanking ? '' : '<span class="pill">enkel winnaar + nummers</span>'}</a>`).join('')}</div>
+    <h2 style="margin-top:2rem">Hall of Fame</h2>
+    <p class="muted small">Overwinningen sinds 2017. Podiums en deelnames tellen vanaf 2022, waar de volledige ranking bekend is.</p>
+    <div class="tablewrap"><table><thead><tr><th>Ploeg</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Deelnames*</th><th class="num">Beste %</th><th>Jaren</th></tr></thead>
+    <tbody>${hof.map(t => `<tr><td><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a></td>
+      <td class="num medal">${t.wins || ''}</td><td class="num">${t.podium}</td><td class="num">${t.played || ''}</td>
+      <td class="num">${fmtPct(t.best)}</td><td class="small muted">${t.years.sort().join(', ')}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+async function viewEditie(year) {
+  const eds = await loadEditions();
+  const e = eds.find(x => String(x.year) === String(year));
+  if (!e) { app.innerHTML = '<p>Editie niet gevonden.</p>'; return; }
+  const songs = (await loadSongs()).filter(s => String(s.year) === String(year));
+  const R = e.ranking || [], rounds = e.rounds || [];
+  const avg = R.length ? R.reduce((a, t) => a + t.total, 0) / R.length : null;
+  app.innerHTML = `<a href="#/archief" class="small">← archief</a>
+    <h1>${e.year} · ${esc(e.title)}</h1>
+    <p class="muted">${esc(fmtDate(e.date))} · ${esc(e.venue || '')}</p>
+    <div class="stats">
+      <div class="stat"><b>${e.teams ?? '?'}</b>ploegen</div>
+      <div class="stat"><b>${e.maxPoints ?? '?'}</b>max punten</div>
+      <div class="stat"><b>${e.winScore ?? '?'}</b>winnaar</div>
+      ${avg ? `<div class="stat"><b>${fmtPct(pct(avg, e.maxPoints))}</b>gemiddelde</div>` : ''}
+      <div class="stat"><b>${songs.length}</b>vragen</div>
+    </div>
+    <div class="tabs" id="tabs">
+      ${R.length ? '<button data-t="klassement">Klassement</button><button data-t="rondes">Rondes</button>' : ''}
+      <button data-t="nummers">Nummers</button></div>
+    <div id="tab"></div>`;
+  const tabs = {
+    klassement() {
+      return `<div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Ploeg</th><th class="num">Totaal</th><th class="num">%</th>
+        ${rounds.map(r => `<th class="num" title="${esc(r.name)} (max ${r.max ?? '?'})">${esc(shortRound(r.name))}</th>`).join('')}</tr></thead>
+        <tbody>${R.map(t => `<tr class="${t.rank <= 3 ? 'podium' : ''}"><td class="num">${t.rank}</td>
+          <td><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a></td>
+          <td class="num"><b>${t.total}</b></td><td class="num">${fmtPct(pct(t.total, e.maxPoints))}</td>
+          ${(t.scores || []).map(s => `<td class="num">${s ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    },
+    rondes() {
+      const rows = rounds.map((r, i) => {
+        const v = R.map(t => t.scores?.[i]).filter(x => typeof x === 'number');
+        const a = v.reduce((x, y) => x + y, 0) / (v.length || 1);
+        return { name: r.name, max: r.max, avg: a, p: pct(a, r.max), min: Math.min(...v), mx: Math.max(...v) };
+      });
+      return `<div class="tablewrap"><table><thead><tr><th>Ronde</th><th class="num">Max</th><th class="num">Gem.</th><th class="num">%</th><th></th><th class="num">Laagste</th><th class="num">Hoogste</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${r.max ?? ''}</td><td class="num">${r.avg.toFixed(1)}</td>
+          <td class="num">${fmtPct(r.p)}</td><td><div class="bar"><i style="width:${r.p || 0}%"></i></div></td>
+          <td class="num">${r.min}</td><td class="num">${r.mx}</td></tr>`).join('')}</tbody></table></div>`;
+    },
+    nummers() { return songTable(songs, e.teams, false); }
+  };
+  const show = t => { document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $('#tab').innerHTML = tabs[t](); };
+  $('#tabs').onclick = ev => ev.target.dataset.t && show(ev.target.dataset.t);
+  show(R.length ? 'klassement' : 'nummers');
+}
+const shortRound = n => { const m = String(n).match(/^(?:R|T)?\s*(\d+)/i); return /tafel|^T\d/i.test(n) ? 'T' + (n.match(/\d/)?.[0] || '') : (m ? 'R' + m[1] : String(n).slice(0, 6)); };
+
+function songTable(songs, teams, withYear) {
+  const sorted = songs;
+  return `<div class="tablewrap"><table><thead><tr>${withYear ? '<th>Jaar</th>' : ''}<th>Ronde</th><th>Uitvoerder</th><th>Titel</th>
+    <th class="num">Artiest juist</th><th class="num">Titel juist</th><th class="num">%</th><th>Niveau</th></tr></thead>
+    <tbody>${sorted.map(s => {
+      const t = teams ?? (S.editions?.find(e => e.year === s.year)?.teams);
+      return `<tr>${withYear ? `<td><a href="#/editie/${s.year}">${s.year}</a></td>` : ''}<td class="small">${esc(s.round)}${s.sub ? ' · <span class="muted">' + esc(s.sub) + '</span>' : ''}</td>
+      <td>${esc(s.artist)}</td><td>${esc(s.title)}</td><td class="num">${s.okA ?? ''}</td><td class="num">${s.okT ?? ''}</td>
+      <td class="num">${songPct(s, t) ?? ''}${songPct(s, t) != null ? '%' : ''}</td>
+      <td>${s.label ? `<span class="lbl ${esc(s.label)}">${esc(s.label)}</span>` : ''}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+
+async function viewPloeg(k) {
+  const eds = await loadEditions();
+  const rows = [];
+  for (const e of eds) {
+    const t = (e.ranking || []).find(x => x.key === k);
+    if (t) rows.push({ e, t });
+    else if (!e.ranking?.length && (e.winnerKey === k)) rows.push({ e, t: { name: e.winner, rank: 1, total: e.winScore } });
+  }
+  const name = rows[0]?.t.name || k;
+  app.innerHTML = `<a href="#/archief" class="small">← archief</a><h1>${esc(name)}</h1>
+    <div class="stats"><div class="stat"><b>${rows.length}</b>keer gezien</div>
+      <div class="stat"><b>${rows.filter(r => r.t.rank === 1).length}</b>🏆</div>
+      <div class="stat"><b>${rows.filter(r => r.t.rank <= 3).length}</b>podium</div></div>
+    <div class="tablewrap"><table><thead><tr><th>Jaar</th><th>Editie</th><th>Naam toen</th><th class="num">Plaats</th><th class="num">Punten</th><th class="num">%</th></tr></thead>
+    <tbody>${rows.map(({ e, t }) => `<tr class="${t.rank <= 3 ? 'podium' : ''}"><td><a href="#/editie/${e.year}">${e.year}</a></td><td>${esc(e.title)}</td><td>${esc(t.name)}</td>
+      <td class="num">${t.rank}${e.teams ? '/' + e.teams : ''}</td><td class="num">${t.total ?? ''}</td><td class="num">${fmtPct(pct(t.total, e.maxPoints))}</td></tr>`).join('')}</tbody></table></div>
+    <p class="muted small">Ploegen worden over de jaren gekoppeld op naam. Van 2017 tot 2021 kennen we enkel de winnaar.</p>`;
+}
+
+async function viewNummers() {
+  await loadEditions();
+  const all = await loadSongs();
+  app.innerHTML = `<h1>Nummers</h1>
+    <p class="muted">Alle ${all.length} vragen uit ${new Set(all.map(s => s.year)).size} edities. Zoek op artiest, titel of ronde, bijvoorbeeld om te checken of iets al gevraagd is.</p>
+    <div class="row"><input id="q" placeholder="Zoek…" style="flex:1;min-width:220px" autofocus>
+      <select id="lvl"><option value="">alle niveaus</option>${['weggever', 'makkelijk', 'gemiddeld', 'moeilijk', 'kraker'].map(l => `<option>${l}</option>`).join('')}</select></div>
+    <p class="small muted" id="cnt"></p><div id="res"></div>`;
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const run = () => {
+    const q = norm($('#q').value.trim()), l = $('#lvl').value;
+    let r = all.filter(s => (!l || s.label === l) && (!q || norm(`${s.artist} ${s.title} ${s.round} ${s.sub}`).includes(q)));
+    r.sort((a, b) => b.year - a.year);
+    $('#cnt').textContent = `${r.length} resultaten${r.length > 300 ? ' (eerste 300 getoond)' : ''}`;
+    $('#res').innerHTML = songTable(r.slice(0, 300), null, true);
+  };
+  $('#q').oninput = run; $('#lvl').onchange = run; run();
+}
+
+async function viewPloegen() {
+  const eds = await loadEditions();
+  const act = activeEdition();
+  if (!act) { app.innerHTML = `<h1>Ploegen</h1><div class="card">Nog geen actieve editie.${isAdmin() ? ' <a href="#/beheer">Maak er een aan</a>.' : ''}</div>`; return; }
+  app.innerHTML = `<h1>Ploegen · ${esc(act.title)}</h1>
+    <div class="stats" id="pst"></div>
+    ${isAdmin() ? `<div class="card" style="margin-bottom:1rem"><div class="row">
+      <input id="nr" type="number" min="1" placeholder="Nr" style="width:80px">
+      <input id="nm" placeholder="Ploegnaam" style="flex:1;min-width:200px">
+      <select id="st"><option>Betaald</option><option>Nog te betalen</option><option>Wachtlijst</option></select>
+      <button class="btn small" id="add">Toevoegen</button></div></div>` : ''}
+    <div id="list"></div>`;
+  const col = collection(db, 'editions', String(act.year), 'teams');
+  unsub.push(onSnapshot(col, snap => {
+    const teams = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.nr - b.nr);
+    const past = {}; eds.filter(e => e.ranking).forEach(e => e.ranking.forEach(t => (past[t.key] ||= []).push(e.year)));
+    $('#pst').innerHTML = ['Betaald', 'Nog te betalen', 'Wachtlijst'].map(s => `<div class="stat"><b>${teams.filter(t => t.status === s).length}</b>${s.toLowerCase()}</div>`).join('');
+    $('#list').innerHTML = teams.length ? `<div class="tablewrap"><table><thead><tr><th class="num">Nr</th><th>Ploeg</th><th>Status</th><th>Eerder</th>${isAdmin() ? '<th></th>' : ''}</tr></thead>
+      <tbody>${teams.map(t => `<tr><td class="num">${t.nr}</td><td>${esc(t.name)}</td>
+        <td>${isAdmin() ? `<select data-st="${t.id}">${['Betaald', 'Nog te betalen', 'Wachtlijst'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` : esc(t.status)}</td>
+        <td class="small muted">${(past[key(t.name)] || []).join(', ')}</td>
+        ${isAdmin() ? `<td><button class="btn ghost small" data-del="${t.id}">✕</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">Nog geen ploegen.</p>';
+  }));
+  if (!isAdmin()) return;
+  $('#add').onclick = async () => {
+    const nr = parseInt($('#nr').value, 10), name = $('#nm').value.trim();
+    if (!nr || !name) return toast('Nummer en naam invullen');
+    await setDoc(doc(col, String(nr)), { nr, name, key: key(name), status: $('#st').value, updated: serverTimestamp() });
+    $('#nr').value = nr + 1; $('#nm').value = ''; $('#nm').focus(); toast('Ploeg ' + nr + ' bewaard');
+  };
+  $('#list').onchange = async ev => { const id = ev.target.dataset.st; if (id) { await setDoc(doc(col, id), { status: ev.target.value }, { merge: true }); toast('Bewaard'); } };
+  $('#list').onclick = async ev => { const id = ev.target.dataset.del; if (id && confirm('Ploeg ' + id + ' verwijderen?')) { await deleteDoc(doc(col, id)); toast('Verwijderd'); } };
+}
+
+async function viewBeheer() {
+  if (!isAdmin()) { location.hash = '#/'; return; }
+  const eds = await loadEditions(true);
+  const act = activeEdition();
+  app.innerHTML = `<h1>Beheer</h1>
+    <div class="grid">
+      <div class="card"><h2>Leden</h2><p class="small muted">Leden zien en bewerken matrix, ploegen en archief; geen financiën of contactgegevens.</p>
+        <div id="members"></div>
+        <div class="row" style="margin-top:.6rem"><input id="mm" placeholder="gmail-adres" style="flex:1;min-width:160px"><input id="mn" placeholder="Naam" style="width:110px">
+        <button class="btn small" id="madd">+</button></div></div>
+      <div class="card"><h2>Editie</h2>${act ? `<p>Actief: <b>${act.year} · ${esc(act.title)}</b></p>` : '<p class="muted">Geen actieve editie.</p>'}
+        <div class="row"><input id="ey" type="number" placeholder="Jaar" style="width:90px" value="${act?.year || new Date().getFullYear() + 1}">
+        <input id="et" placeholder="Titel" style="flex:1;min-width:140px" value="${esc(act?.title || 'The Greatest KIPZ')}"></div>
+        <div class="row" style="margin-top:.5rem"><input id="ed" type="date" value="${esc(act?.date || '')}"><input id="ev" placeholder="Zaal" value="${esc(act?.venue || 'OC Velzeke')}" style="flex:1"></div>
+        <button class="btn small" id="esave" style="margin-top:.6rem">Bewaren</button></div>
+      <div class="card"><h2>Archief</h2><p class="small muted">Importeert edities 2017–2026, rankings 2022–2026 en alle nummers met hoeveel ploegen het juist hadden. Veilig om opnieuw te draaien: overschrijft het archief.</p>
+        <p>Nu: <b>${eds.filter(e => e.status === 'archief').length}</b> edities in het archief.</p>
+        <button class="btn small" id="imp">Archief importeren</button></div>
+      <div class="card"><h2>Back-up</h2><p class="small muted">Download alles als json, voor de Drive-map van het jaar.</p>
+        <button class="btn small ghost" id="exp">Exporteren</button></div>
+    </div>`;
+  unsub.push(onSnapshot(collection(db, 'members'), snap => {
+    $('#members').innerHTML = `<table><tbody>${ADMINS.map(m => `<tr><td>${esc(m)}</td><td><span class="pill">beheer</span></td><td></td></tr>`).join('')}
+      ${snap.docs.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.data().name || '')}</td><td><button class="btn ghost small" data-rm="${esc(d.id)}">✕</button></td></tr>`).join('')}</tbody></table>`;
+  }));
+  $('#members').onclick = async ev => { const id = ev.target.dataset.rm; if (id && confirm(id + ' verwijderen?')) await deleteDoc(doc(db, 'members', id)); };
+  $('#madd').onclick = async () => {
+    const m = $('#mm').value.trim().toLowerCase(); if (!m.includes('@')) return toast('Geef een e-mailadres');
+    await setDoc(doc(db, 'members', m), { name: $('#mn').value.trim(), role: 'lid', added: serverTimestamp() });
+    $('#mm').value = ''; $('#mn').value = ''; toast('Lid toegevoegd');
+  };
+  $('#esave').onclick = async () => {
+    const y = parseInt($('#ey').value, 10); if (!y) return toast('Jaar invullen');
+    await setDoc(doc(db, 'editions', String(y)), { year: y, title: $('#et').value.trim(), date: $('#ed').value || null, venue: $('#ev').value.trim(), status: 'voorbereiding' }, { merge: true });
+    S.editions = null; toast('Editie bewaard'); viewBeheer();
+  };
+  $('#imp').onclick = async ev => {
+    ev.target.disabled = true; ev.target.textContent = 'Bezig…';
+    try { const n = await importArchive(); S.editions = null; S.songs = null; toast(`Archief geïmporteerd: ${n} edities`); viewBeheer(); }
+    catch (e) { console.error(e); toast('Import mislukt: ' + e.message); ev.target.disabled = false; ev.target.textContent = 'Archief importeren'; }
+  };
+  $('#exp').onclick = exportAll;
+}
+
+async function importArchive() {
+  const data = await (await fetch('data/archief.json', { cache: 'no-store' })).json();
+  const b = writeBatch(db);
+  for (const [y, e] of Object.entries(data.editions)) {
+    const r = data.rankings[y];
+    b.set(doc(db, 'editions', y), { ...e, rounds: r?.rounds || [], ranking: r?.teams || [], imported: serverTimestamp() });
+    b.set(doc(db, 'archive', 'songs_' + y), { year: +y, songs: data.songs[y] || [] });
+  }
+  await b.commit();
+  return Object.keys(data.editions).length;
+}
+
+async function exportAll() {
+  const out = { exported: new Date().toISOString(), editions: {}, archive: {}, members: {} };
+  for (const d of (await getDocs(collection(db, 'editions'))).docs) {
+    const teams = await getDocs(collection(db, 'editions', d.id, 'teams'));
+    out.editions[d.id] = { ...d.data(), teams: teams.docs.map(t => t.data()) };
+  }
+  (await getDocs(collection(db, 'archive'))).docs.forEach(d => out.archive[d.id] = d.data());
+  (await getDocs(collection(db, 'members'))).docs.forEach(d => out.members[d.id] = d.data());
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+  a.download = `kipz-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+}
