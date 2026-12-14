@@ -237,6 +237,7 @@ async function viewEditie(year) {
       ${avg ? `<div class="stat"><b>${fmtPct(pct(avg, e.maxPoints))}</b>gemiddelde</div>` : ''}
       <div class="stat"><b>${songs.length}</b>vragen</div>
     </div>
+    ${podium(R, e)}
     <div class="tabs" id="tabs" role="tablist">
       ${R.length ? '<button data-t="klassement" role="tab">Klassement</button>' : ''}${rounds.length ? '<button data-t="rondes" role="tab">Rondes</button>' : ''}
       <button data-t="nummers" role="tab">Nummers</button></div>
@@ -258,24 +259,61 @@ async function viewEditie(year) {
       const rows = rounds.map((r, i) => {
         const v = R.map(t => t.scores?.[i]).filter(x => typeof x === 'number');
         const a = v.reduce((x, y) => x + y, 0) / (v.length || 1);
-        return { name: r.name, max: r.max, avg: a, p: pct(a, r.max), min: Math.min(...v), mx: Math.max(...v) };
+        const mx = Math.max(...v);
+        return { name: r.name, max: r.max, avg: a, p: pct(a, r.max), min: Math.min(...v), mx, best: R.filter(t => t.scores?.[i] === mx) };
       });
-      return both(`<div class="tablewrap"><table><thead><tr><th>Ronde</th><th class="num">Max</th><th class="num">Gem.</th><th class="num">%</th><th></th><th class="num">Laagste</th><th class="num">Hoogste</th></tr></thead>
+      const best = r => r.best.slice(0, 2).map(t => `<a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a>`).join(', ') + (r.best.length > 2 ? ` en ${r.best.length - 2} andere` : '');
+      return both(`<div class="tablewrap"><table><thead><tr><th>Ronde</th><th class="num">Max</th><th class="num">Gem.</th><th class="num">%</th><th></th><th class="num">Laagste</th><th class="num">Hoogste</th><th>Beste ploeg</th></tr></thead>
         <tbody>${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${r.max ?? ''}</td><td class="num">${r.avg.toFixed(1)}</td>
           <td class="num">${fmtPct(r.p)}</td><td><div class="bar"><i style="width:${r.p || 0}%"></i></div></td>
-          <td class="num">${r.min}</td><td class="num">${r.mx}</td></tr>`).join('')}</tbody></table></div>`,
+          <td class="num">${r.min}</td><td class="num">${r.mx}</td><td class="best">${best(r)}</td></tr>`).join('')}</tbody></table></div>`,
       `<div class="list">${rows.map(r => `<div class="li two">
           <span class="body"><span class="hl" style="display:block">${esc(r.name)}</span>
             <span class="sup" style="display:block">gem. ${r.avg.toFixed(1)}/${r.max ?? '?'} · laagste ${r.min} · hoogste ${r.mx}</span>
+            <span class="sup best" style="display:block">🏅 ${best(r)}</span>
             <span class="bar" style="display:block;margin-top:6px"><i style="width:${r.p || 0}%"></i></span></span>
           <span class="trail"><b>${fmtPct(r.p)}</b></span></div>`).join('')}</div>`);
     },
-    nummers() { return songTable(songs, e.teams, false); }
+    nummers() { return songHighlights(songs, e.teams) + songTable(songs, e.teams, false); }
   };
   const show = t => { document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); $('#tab').innerHTML = tabs[t](); };
   $('#tabs').onclick = ev => ev.target.dataset.t && show(ev.target.dataset.t);
   show(R.length ? 'klassement' : 'nummers');
 }
+// podium: 2 - 1 - 3
+function podium(R, e) {
+  const top = R.filter(t => t.rank <= 3).slice(0, 3);
+  if (top.length < 3) return '';
+  return `<div class="podiumviz">${[top[1], top[0], top[2]].map(t => `<a class="pod p${t.rank}" href="#/ploeg/${encodeURIComponent(t.key)}">
+    <span class="pname">${t.rank === 1 ? '🏆 ' : ''}${esc(t.name)}</span>
+    <span class="pscore">${t.total} · ${fmtPct(pct(t.total, e.maxPoints))}</span>
+    <span class="block">${t.rank}</span></a>`).join('')}</div>`;
+}
+
+// niveauverdeling, zaalsolo's en weggevers van één editie
+function songHighlights(songs, teams) {
+  const LV = ['weggever', 'makkelijk', 'gemiddeld', 'moeilijk', 'kraker'];
+  const withP = songs.map(s => ({ s, p: songPct(s, teams) })).filter(x => x.p != null);
+  if (!withP.length) return '';
+  const cnt = LV.map(l => [l, songs.filter(s => s.label === l).length]).filter(x => x[1]);
+  const none = songs.length - cnt.reduce((a, x) => a + x[1], 0);
+  const mini = (xs, more) => `<div class="list">${xs.map(({ s, p }) => `<button class="li two" data-song="${SONGREG.push({ ...s, teams }) - 1}">
+      <span class="body"><span class="hl" style="display:block">${esc(s.artist)}${s.artist && s.title ? ' – ' : ''}${esc(s.title)}</span>
+        <span class="sup" style="display:block">${[esc(s.round), s.okA != null ? 'artiest ' + s.okA : '', s.okT != null ? 'titel ' + s.okT : ''].filter(Boolean).join(' · ')}</span></span>
+      <span class="trail"><b>${p}%</b></span></button>`).join('')}${more ? `<div class="li"><span class="sup">en nog ${more} andere</span></div>` : ''}</div>`;
+  const solo = [...withP].sort((a, b) => a.p - b.p).slice(0, 5);
+  const full = withP.filter(x => x.p === 100);
+  const easy = full.length ? full.slice(0, 6) : [...withP].sort((a, b) => b.p - a.p).slice(0, 5);
+  return `<h3 style="margin-top:4px">Niveaus</h3>
+    <div class="stack" role="img" aria-label="${cnt.map(([l, n]) => n + ' ' + l).join(', ')}">${cnt.map(([l, n]) => `<i class="${l}" style="flex:${n}"></i>`).join('')}${none ? `<i style="flex:${none}"></i>` : ''}</div>
+    <div class="chips" style="flex-wrap:wrap">${cnt.map(([l, n]) => `<span class="lbl ${l}">${n} ${l}</span>`).join('')}${none ? `<span class="small muted">${none} zonder telling</span>` : ''}</div>
+    <div class="duo">
+      <div><h3>Zaalsolo's: (bijna) niemand wist het</h3>${mini(solo)}</div>
+      <div><h3>${full.length ? 'Iedereen wist het' : 'Het best gekend'}</h3>${mini(easy, full.length > 6 ? full.length - 6 : 0)}</div>
+    </div>
+    <h3 style="margin-top:24px">Alle nummers</h3>`;
+}
+
 const shortRound = n => { const m = String(n).match(/^(?:R|T)?\s*(\d+)/i); return /tafel|^T\d/i.test(n) ? 'T' + (n.match(/\d/)?.[0] || '') : (m ? 'R' + m[1] : String(n).slice(0, 6)); };
 
 async function viewPloeg(k) {
