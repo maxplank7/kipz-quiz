@@ -61,7 +61,7 @@ function renderLogin() {
   $('#nav').hidden = true; $('#userBtn').hidden = true;
   app.innerHTML = `<div class="login">
     <div class="big">KIPZ<span>.</span></div>
-    <p class="muted">De quiz-app van het KIPZ-team: matrix, kassa, jury en tien jaar archief.</p>
+    <p class="muted">De quiz-app van het KIPZ-team: archief, ploegen en straks kassa en jury.</p>
     <button class="btn" id="loginBtn">Inloggen met Google</button></div>`;
   $('#loginBtn').onclick = () => login().catch(e => toast('Inloggen mislukt: ' + e.code));
 }
@@ -73,9 +73,11 @@ function renderNoAccess(mail) {
 }
 
 /* ---------- router ---------- */
+// Matrix staat voorlopig uit: zet op true om ze terug te tonen (menu, routes, beheer).
+const MATRIX_ON = false;
 initMatrix({ S, app, esc, toast, $, loadEditions, loadSongs, isAdmin, addUnsub: f => unsub.push(f) });
 const routes = {
-  matrix: viewMatrix, ronde: viewRonde,
+  ...(MATRIX_ON ? { matrix: viewMatrix, ronde: viewRonde } : {}),
   '': viewHome, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
   nummers: viewNummers, ploegen: viewPloegen, beheer: viewBeheer
 };
@@ -109,7 +111,7 @@ async function viewHome() {
     <div class="stats">
       <div class="stat"><b>${arch.length}</b>edities</div>
       <div class="stat"><b>${arch.reduce((a, e) => a + (e.songCount || 0), 0)}</b>nummers</div>
-      <div class="stat"><b>${new Set(arch.flatMap(e => (e.ranking || []).map(t => t.key))).size}</b>ploegen (sinds 2022)</div>
+      <div class="stat"><b>${new Set(arch.flatMap(e => (e.ranking || []).map(t => t.key))).size}</b>ploegen (sinds 2017)</div>
     </div>
     ${last ? `<h2>Laatste editie</h2><a class="card" href="#/editie/${last.year}">
       <div class="year">${last.year}</div><div class="title">${esc(last.title)}</div>
@@ -123,7 +125,7 @@ function hallOfFame(eds) {
   for (const e of eds) {
     if (e.ranking?.length) {
       for (const t of e.ranking) {
-        const r = get(t.key, t.name); r.name = t.name; r.played++; r.years.push(e.year);
+        const r = get(t.key, t.name); if (!(r.ny > e.year)) { r.name = t.name; r.ny = e.year; } r.played++; r.years.push(e.year);
         if (t.rank <= 3) r.podium++;
         if (t.rank === 1) r.wins++;
         const p = pct(t.total, e.maxPoints); if (p != null && (r.best == null || p > r.best)) r.best = p;
@@ -143,10 +145,10 @@ async function viewArchief() {
       <div class="year">${e.year}</div><div class="title">${esc(e.title)}</div>
       <p class="small muted">${esc(fmtDate(e.date))} · ${esc(e.venue || '')} · ${e.teams || '?'} ploegen</p>
       <p>🏆 ${esc(e.winner)} <span class="muted">${e.winScore ?? ''}${e.maxPoints ? '/' + e.maxPoints : ''}</span></p>
-      ${e.hasRanking ? '' : '<span class="pill">enkel winnaar + nummers</span>'}</a>`).join('')}</div>
+      ${e.rounds?.length || !e.hasRanking ? '' : '<span class="pill">enkel eindstand + nummers</span>'}</a>`).join('')}</div>
     <h2 style="margin-top:2rem">Hall of Fame</h2>
-    <p class="muted small">Overwinningen sinds 2017. Podiums en deelnames tellen vanaf 2022, waar de volledige ranking bekend is.</p>
-    <div class="tablewrap"><table><thead><tr><th>Ploeg</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Deelnames*</th><th class="num">Beste %</th><th>Jaren</th></tr></thead>
+    <p class="muted small">Overwinningen, podiums en deelnames sinds 2017.</p>
+    <div class="tablewrap"><table><thead><tr><th>Ploeg</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Deelnames</th><th class="num">Beste %</th><th>Jaren</th></tr></thead>
     <tbody>${hof.map(t => `<tr><td><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a></td>
       <td class="num medal">${t.wins || ''}</td><td class="num">${t.podium}</td><td class="num">${t.played || ''}</td>
       <td class="num">${fmtPct(t.best)}</td><td class="small muted">${t.years.sort().join(', ')}</td></tr>`).join('')}</tbody></table></div>`;
@@ -161,7 +163,7 @@ async function viewEditie(year) {
   const avg = R.length ? R.reduce((a, t) => a + t.total, 0) / R.length : null;
   app.innerHTML = `<a href="#/archief" class="small">← archief</a>
     <h1>${e.year} · ${esc(e.title)}</h1>
-    <p class="muted">${esc(fmtDate(e.date))} · ${esc(e.venue || '')}</p>
+    <p class="muted">${esc(fmtDate(e.date))} · ${esc(e.venue || '')}${e.forum ? ` · <a href="${esc(e.forum)}" target="_blank" rel="noopener">bespreking op muziekquizzen.be</a>` : ''}</p>
     <div class="stats">
       <div class="stat"><b>${e.teams ?? '?'}</b>ploegen</div>
       <div class="stat"><b>${e.maxPoints ?? '?'}</b>max punten</div>
@@ -170,7 +172,7 @@ async function viewEditie(year) {
       <div class="stat"><b>${songs.length}</b>vragen</div>
     </div>
     <div class="tabs" id="tabs">
-      ${R.length ? '<button data-t="klassement">Klassement</button><button data-t="rondes">Rondes</button>' : ''}
+      ${R.length ? '<button data-t="klassement">Klassement</button>' : ''}${rounds.length ? '<button data-t="rondes">Rondes</button>' : ''}
       <button data-t="nummers">Nummers</button></div>
     <div id="tab"></div>`;
   const tabs = {
@@ -293,7 +295,7 @@ async function viewBeheer() {
   const act = activeEdition();
   app.innerHTML = `<h1>Beheer</h1>
     <div class="grid">
-      <div class="card"><h2>Leden</h2><p class="small muted">Leden zien en bewerken matrix, ploegen en archief; geen financiën of contactgegevens.</p>
+      <div class="card"><h2>Leden</h2><p class="small muted">Leden zien ploegen en archief; geen financiën of contactgegevens.</p>
         <div id="members"></div>
         <div class="row" style="margin-top:.6rem"><input id="mm" placeholder="gmail-adres" style="flex:1;min-width:160px"><input id="mn" placeholder="Naam" style="width:110px">
         <button class="btn small" id="madd">+</button></div></div>
@@ -302,10 +304,10 @@ async function viewBeheer() {
         <input id="et" placeholder="Titel" style="flex:1;min-width:140px" value="${esc(act?.title || 'The Greatest KIPZ')}"></div>
         <div class="row" style="margin-top:.5rem"><input id="ed" type="date" value="${esc(act?.date || '')}"><input id="ev" placeholder="Zaal" value="${esc(act?.venue || 'OC Velzeke')}" style="flex:1"></div>
         <button class="btn small" id="esave" style="margin-top:.6rem">Bewaren</button></div>
-      <div class="card"><h2>Archief</h2><p class="small muted">Importeert edities 2017–2026, rankings 2022–2026 en alle nummers met hoeveel ploegen het juist hadden. Veilig om opnieuw te draaien: overschrijft het archief.</p>
+      <div class="card"><h2>Archief</h2><p class="small muted">Importeert edities 2017–2026, eindstanden 2017–2026 (scores per ronde vanaf 2022) en alle nummers met hoeveel ploegen het juist hadden. Veilig om opnieuw te draaien: overschrijft het archief.</p>
         <p>Nu: <b>${eds.filter(e => e.status === 'archief').length}</b> edities in het archief.</p>
         <button class="btn small" id="imp">Archief importeren</button></div>
-      <div class="card"><h2>Matrix</h2><p class="small muted">Importeert de 11 rondes van 2026 (nummers, jaartallen, scores per lid) uit het matrixbestand. Het Google-bestand zelf blijft ongewijzigd.</p>
+      ${MATRIX_ON ? `<div class="card"><h2>Matrix</h2><p class="small muted">Importeert de 11 rondes van 2026 (nummers, jaartallen, scores per lid) uit het matrixbestand. Het Google-bestand zelf blijft ongewijzigd.</p>
         <button class="btn small" id="impM">Matrix 2026 importeren</button>
         ${act ? `<h3 style="margin-top:1rem">Instellingen ${act.year}</h3>
         <label class="small">Leden die scoren (naam, komma's)<br><input id="cS" style="width:100%" value="${esc((act.matrixConfig || DEFAULT_CFG).scorers.map(x => x.n).join(', '))}"></label>
@@ -315,7 +317,7 @@ async function viewBeheer() {
           <input id="cGm" type="number" style="width:3.5em" value="${(act.matrixConfig || DEFAULT_CFG).goal.m}">M <input id="cGk" type="number" style="width:3.5em" value="${(act.matrixConfig || DEFAULT_CFG).goal.k}">K
           van <input id="cN" type="number" style="width:3.5em" value="${(act.matrixConfig || DEFAULT_CFG).perRound}"></div>
         <label class="small">Decennia-doel in % (50s…20s)<br><input id="cD" style="width:100%" value="${Object.values((act.matrixConfig || DEFAULT_CFG).decades).join(', ')}"></label>
-        <button class="btn small" id="cSave" style="margin-top:.5rem">Instellingen bewaren</button>` : ''}</div>
+        <button class="btn small" id="cSave" style="margin-top:.5rem">Instellingen bewaren</button>` : ''}</div>` : ''}
       <div class="card"><h2>Back-up</h2><p class="small muted">Download alles als json, voor de Drive-map van het jaar.</p>
         <button class="btn small ghost" id="exp">Exporteren</button></div>
     </div>`;
@@ -340,7 +342,7 @@ async function viewBeheer() {
     catch (e) { console.error(e); toast('Import mislukt: ' + e.message); ev.target.disabled = false; ev.target.textContent = 'Archief importeren'; }
   };
   $('#exp').onclick = exportAll;
-  $('#impM').onclick = async ev => {
+  if ($('#impM')) $('#impM').onclick = async ev => {
     ev.target.disabled = true;
     try { toast(`Matrix 2026: ${await importMatrix2026()} rondes geïmporteerd`); S.editions = null; } catch (e) { toast('Import mislukt: ' + e.message); }
     ev.target.disabled = false;

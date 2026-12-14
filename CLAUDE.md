@@ -23,9 +23,10 @@
 - `js/app.js`: router (hash-routes) en schermen Home, Archief, Editie, Ploeg, Nummers, Ploegen, Beheer
 - `js/matrix.js`: antwoordenmatrix (overzicht, ronde-editor, herhalingscheck, Excel-export, import 2026)
 - `css/app.css`
-- `data/archief.json`: archief 2017 tot 2026 (edities, rankings 2022 tot 2026 per ronde, 1635 nummers met aantal ploegen dat artiest/titel juist had). Publieke forumdata (muziekquizzen.be).
+- `data/archief.json`: archief 2017 tot 2026 (edities, eindstanden 2017 tot 2026 met scores per ronde vanaf 2022, 1695 nummers met aantal ploegen dat artiest/titel juist had, link naar de forumbespreking per editie). Publieke forumdata (muziekquizzen.be).
 - `data/matrix2026.json`: de 11 rondes van de matrix 2026
-- `tools/build_data.py`, `tools/build_matrix.py`: scripts waarmee die json gemaakt zijn (verwijzen naar lokale bronbestanden uit de Drive-map, niet in de repo)
+- `tools/build_data.py`, `tools/build_matrix.py`: scripts waarmee die json gemaakt zijn (verwijzen naar lokale bronbestanden uit de Drive-map, niet in de repo). Bron 2026: Google Sheet [KIPZmas 2026 analyse](https://docs.google.com/spreadsheets/d/1E9q1c9sakUWfmWiqdhi34B628oSbRApjEFkzGFFSreo/edit).
+- `tools/add_forum_history.py`: vult `archief.json` aan vanuit de forumtopics (eindstanden 2017 tot 2021, 4 ontbrekende rondes 2017, max 2019 = 358, één key per ploeg over alle jaren via een aliaslijst). Gecontroleerd op 14/12/2026: alle eindstanden en tellingen 2017 tot 2025 komen overeen met het forum. Voor 2026 is er nog geen forumtopic.
 - `test/stub.js` + `test/smoke.py`: smoke test met Playwright en een in-memory nabootsing van Firestore (`python3 test/smoke.py`). Vervangt `js/firebase.js` door de stub.
 
 ## Rollen en toegang
@@ -44,8 +45,10 @@
 - matrixConfig standaard: weggever bij gemiddelde <= 1.5, kraker >= 3.8, doel per ronde 5 weggevers / 7 matig / 3 krakers van 15, decennia-doel 1950s 3%, 60s 6%, 70s 15%, 80s 15%, 90s 15%, 00s 18%, 10s 18%, 20s 10%. Score per lid per nummer: 1 = weggever, 3 = ken titel of uitvoerder, 5 = nooit van gehoord.
 
 ## Status
+- Matrix staat voorlopig uit (`MATRIX_ON = false` in `js/app.js`): geen menu, geen routes, geen kaart in Beheer. Code en data blijven.
+- Huisstijl in light mode (wit/lichtgrijs, groen als tekstkleur, geel enkel als markering).
 - Dag 1 klaar: login met rollen, archief (9 edities), Hall of Fame, ploegprofielen, nummers zoeken, ploegen 2027, beheer (leden, editie, import, back-up json).
-- Dag 2 klaar: matrix. Nog te controleren door Maxim: regels met de `matrix`-regel gepubliceerd, matrix 2026 geimporteerd via Beheer.
+- Dag 2 klaar: matrix. Regels gepubliceerd op 14/12/2026 via de Firebase CLI. Matrix 2026 nog niet geimporteerd (matrix staat nu toch uit).
 
 ## Volgende stappen
 **Dag 3: kassa, jury, beamer** (vervangt de twee Claude-artifacts van 2026). Plan eerst met Maxim.

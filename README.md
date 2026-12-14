@@ -1,6 +1,6 @@
 # KIPZ Quiz App
 
-Eén app voor de KIPZ-muziekquiz: archief, ploegen, (straks) matrix, kassa, jury en beamer.
+Eén app voor de KIPZ-muziekquiz: archief, ploegen, (straks) kassa, jury en beamer. De matrix staat voorlopig uit.
 
 - Live: https://maxplank7.github.io/kipz-quiz/
 - Data: Firebase Firestore (project `kipz-quiz`, europe-west1), login met Google
