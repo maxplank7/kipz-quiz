@@ -16,6 +16,7 @@ let unsub = []; const cleanup = () => { unsub.forEach(f => f()); unsub = []; };
 /* ---------- state ---------- */
 const S = { user: null, role: null, editions: null, songs: null };
 const isAdmin = () => S.role === 'admin';
+const isMember = () => S.role === 'admin' || S.role === 'lid';
 
 async function loadEditions(force) {
   if (S.editions && !force) return S.editions;
@@ -63,39 +64,36 @@ function songPct(s, teams) {
 }
 
 /* ---------- auth ---------- */
+// Het archief is publiek: zonder login kan iedereen alles lezen. Teamleden loggen in via #/login
+// (staat bewust niet in het menu) om te koppelen en te beheren.
 onAuthStateChanged(auth, async user => {
-  S.user = user; S.role = null; S.editions = null; S.songs = null;
-  if (!user) return renderLogin();
-  const mail = (user.email || '').toLowerCase();
+  S.user = user; S.role = 'publiek'; S.editions = null; S.songs = null;
   S.scorer = null; S.scorerName = '';
-  if (ADMINS.includes(mail)) { S.role = 'admin'; S.scorer = 'maxim'; S.scorerName = 'Maxim'; }
-  else {
+  const mail = (user?.email || '').toLowerCase();
+  if (user && ADMINS.includes(mail)) { S.role = 'admin'; S.scorer = 'maxim'; S.scorerName = 'Maxim'; }
+  else if (user) {
     try {
       const m = await getDoc(doc(db, 'members', mail));
       if (m.exists()) { S.role = 'lid'; S.scorerName = m.data().name || mail.split('@')[0]; S.scorer = key(S.scorerName).split(' ')[0]; }
-    } catch (e) { /* geen toegang */ }
+    } catch (e) { /* geen teamlid */ }
+    if (!isMember()) toast(`${mail} staat niet in het KIPZ-team`);
   }
-  if (!S.role) return renderNoAccess(mail);
-  $('#nav').hidden = false; $('#userBtn').hidden = false;
-  $('#userBtn').textContent = `${user.displayName?.split(' ')[0] || mail} · ${S.role === 'admin' ? 'beheer' : 'lid'} · uitloggen`;
+  $('#nav').hidden = false;
+  $('#userBtn').hidden = !user;
+  if (user) $('#userBtn').textContent = `${user.displayName?.split(' ')[0] || mail} · ${({ admin: 'beheer', lid: 'lid' })[S.role] || 'geen teamlid'} · uitloggen`;
   document.querySelectorAll('[data-admin]').forEach(el => el.hidden = !isAdmin());
+  if (location.hash === '#/login' && isMember()) location.hash = '#/';
   route();
 });
 $('#userBtn').onclick = () => logout();
 
-function renderLogin() {
-  $('#nav').hidden = true; $('#userBtn').hidden = true;
+function viewLogin() {
+  if (isMember()) { location.hash = '#/'; return; }
   app.innerHTML = `<div class="login">
     <div class="big">KIPZ<span>.</span></div>
-    <p class="muted">De quiz-app van het KIPZ-team: tien jaar KIPZ-archief, en straks kassa en jury.</p>
+    <p class="muted">Inloggen voor het KIPZ-team.</p>
     <button class="btn" id="loginBtn">Inloggen met Google</button></div>`;
   $('#loginBtn').onclick = () => login().catch(e => toast('Inloggen mislukt: ' + e.code));
-}
-function renderNoAccess(mail) {
-  $('#nav').hidden = true; $('#userBtn').hidden = false; $('#userBtn').textContent = 'uitloggen';
-  app.innerHTML = `<div class="login"><h1>Geen toegang</h1>
-    <p>Je bent ingelogd als <b>${esc(mail)}</b>, maar dit adres staat niet in het KIPZ-team.</p>
-    <p class="muted">Vraag Maxim om je toe te voegen.</p></div>`;
 }
 
 /* ---------- router ---------- */
@@ -106,7 +104,7 @@ const NEXT_ON = false;
 initMatrix({ S, app, esc, toast, $, loadEditions, loadSongs, isAdmin, addUnsub: f => unsub.push(f) });
 const routes = {
   ...(MATRIX_ON ? { matrix: viewMatrix, ronde: viewRonde } : {}),
-  '': viewHome, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
+  '': viewHome, login: viewLogin, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
   nummers: viewNummers, ploegen: viewAllePloegen, beheer: viewBeheer,
   ...(NEXT_ON ? { inschrijvingen: viewPloegen } : {})
 };
@@ -129,7 +127,8 @@ async function viewHome() {
   const arch = eds.filter(e => e.status === 'archief');
   const last = arch[0];
   app.innerHTML = `
-    <h1>Hallo ${esc(S.user.displayName?.split(' ')[0] || '')} 👋</h1>
+    ${S.user ? `<h1>Hallo ${esc(S.user.displayName?.split(' ')[0] || '')} 👋</h1>` : `<h1>KIPZ-archief</h1>
+    <p class="muted">Alle uitslagen, ploegen en nummers van de KIPZ-muziekquiz sinds 2017.</p>`}
     ${!NEXT_ON ? '' : act ? `<div class="card" style="border-color:var(--red)">
       <span class="pill red">volgende editie</span>
       <div class="year" style="margin-top:.4rem">${act.year}</div>
@@ -269,10 +268,10 @@ async function viewPloeg(k) {
     ${linked.length ? `<h2 style="margin-top:1.5rem">Gekoppeld</h2>
       <p class="muted small">Deze ploegen tellen mee als ${esc(name)}.</p>
       <div class="tablewrap"><table><tbody>${linked.map(f => `<tr><td>${esc(nameOf[f]?.name || f)}</td><td class="small muted">${(nameOf[f]?.years || []).sort().join(', ')}</td>
-        <td><button class="btn ghost small" data-unlink="${esc(f)}">Ontkoppelen</button></td></tr>`).join('')}</tbody></table></div>` : ''}
-    <p class="muted small" style="margin-top:1rem">Is dit dezelfde ploeg als een andere (doorstart of andere naam)? Koppel ze via <a href="#/ploegen">Ploegen</a>.</p>`;
+        ${isMember() ? `<td><button class="btn ghost small" data-unlink="${esc(f)}">Ontkoppelen</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}
+    ${isMember() ? `<p class="muted small" style="margin-top:1rem">Is dit dezelfde ploeg als een andere (doorstart of andere naam)? Koppel ze via <a href="#/ploegen">Ploegen</a>.</p>` : ''}`;
   app.onclick = async ev => {
-    const f = ev.target.dataset?.unlink; if (!f) return;
+    const f = ev.target.dataset?.unlink; if (!f || !isMember()) return;
     if (!confirm(`${nameOf[f]?.name || f} ontkoppelen?`)) return;
     await deleteDoc(doc(db, 'teamLinks', f)); S.editions = null; toast('Ontkoppeld'); app.onclick = null; viewPloeg(f);
   };
@@ -284,7 +283,7 @@ async function viewAllePloegen() {
   const all = allTeams(eds);
   const sel = new Set();
   app.innerHTML = `<h1>Ploegen</h1>
-    <p class="muted">Alle ${all.length} ploegen die ooit meededen aan KIPZ, sinds 2017. Is een ploeg een doorstart van een andere, of staat ze er onder een andere naam? Vink ze aan en koppel ze: dan tellen ze als één ploeg in de Hall of Fame en op het ploegprofiel.</p>
+    <p class="muted">Alle ${all.length} ploegen die ooit meededen aan KIPZ, sinds 2017.${isMember() ? ' Is een ploeg een doorstart van een andere, of staat ze er onder een andere naam? Vink ze aan en koppel ze: dan tellen ze als één ploeg in de Hall of Fame en op het ploegprofiel.' : ''}</p>
     <div class="row"><input id="q" placeholder="Zoek ploeg…" style="flex:1;min-width:220px">
       <select id="sort"><option value="n">meeste deelnames</option><option value="name">naam</option><option value="last">laatst meegedaan</option><option value="rank">beste plaats</option></select></div>
     <div class="card" id="bar" hidden style="position:sticky;top:4rem;z-index:4;margin:.8rem 0;border-color:var(--red)"></div>
@@ -297,9 +296,9 @@ async function viewAllePloegen() {
       last: (a, b) => b.last - a.last || b.years.length - a.years.length, rank: (a, b) => a.bestRank - b.bestRank || b.years.length - a.years.length }[so];
     r.sort(cmp);
     $('#cnt').textContent = `${r.length} ploegen`;
-    $('#res').innerHTML = `<div class="tablewrap"><table><thead><tr><th></th><th>Ploeg</th><th class="num">Deelnames</th><th>Jaren</th><th class="num">Beste plaats</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Beste %</th></tr></thead>
+    $('#res').innerHTML = `<div class="tablewrap"><table><thead><tr>${isMember() ? '<th></th>' : ''}<th>Ploeg</th><th class="num">Deelnames</th><th>Jaren</th><th class="num">Beste plaats</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Beste %</th></tr></thead>
       <tbody>${r.map(t => { const other = [...t.names].filter(n => n !== t.name); return `<tr>
-        <td><input type="checkbox" data-k="${esc(t.key)}" ${sel.has(t.key) ? 'checked' : ''}></td>
+        ${isMember() ? `<td><input type="checkbox" data-k="${esc(t.key)}" ${sel.has(t.key) ? 'checked' : ''}></td>` : ''}
         <td style="white-space:normal"><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a>${other.length ? `<br><span class="small muted">ook: ${other.map(esc).join(', ')}</span>` : ''}</td>
         <td class="num">${t.years.length}</td><td class="small muted">${t.years.join(', ')}</td><td class="num">${t.bestRank ?? ''}</td>
         <td class="num medal">${t.wins || ''}</td><td class="num">${t.podium || ''}</td><td class="num">${fmtPct(t.best)}</td></tr>`; }).join('')}</tbody></table></div>`;
@@ -325,7 +324,7 @@ async function viewAllePloegen() {
     if (clash.length && !confirm(`Let op: deze ploegen speelden in hetzelfde jaar mee: ${clash.join(', ')}. Toch koppelen?`)) return;
     ev.target.disabled = true;
     const b = writeBatch(db);
-    others.forEach(t => b.set(doc(db, 'teamLinks', t.key), { to: main, by: S.user.email, at: serverTimestamp() }));
+    others.forEach(t => b.set(doc(db, 'teamLinks', t.key), { to: main, by: S.scorerName, at: serverTimestamp() }));
     await b.commit();
     toast(`${others.length + 1} ploegen gekoppeld`);
     S.editions = null;

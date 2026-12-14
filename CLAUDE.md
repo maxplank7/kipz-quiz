@@ -32,8 +32,8 @@
 ## Rollen en toegang
 - **beheer**: `maxim.verplanken@gmail.com` en `maxim@juntos-juntos.com` (hard in `firestore.rules` en `js/firebase.js`). Alexander (helpt op de avond zelf met financien) gebruikt Maxims account.
 - **lid**: document `members/{email-lowercase}` met `name`. Leden: Brecht, Matt (matthiasvr1@gmail.com), Ruslan, Sander. De naam bepaalt de scorekolom in de matrix (`key(name)` eerste woord: matt, brecht, ruslan, sander; beheer = maxim).
-- Leden zien en bewerken matrix, ploegen (lezen), archief. Geen financien, geen contactgegevens van deelnemers (die horen in `private/...`, enkel beheer).
-- **Publiek** (nog te bouwen): na The Greatest KIPZ komt er een publiek archief (eindstanden, Hall of Fame). Nooit e-mails of bedragen publiek.
+- Leden kunnen daarnaast ploegen koppelen (en straks matrix, inschrijvingen). Geen financien, geen contactgegevens van deelnemers (die horen in `private/...`, enkel beheer).
+- **Publiek** (sinds 14/12/2026): zonder login kan iedereen archief, edities, nummers, ploegen en koppelingen lezen (regels: `editions/{jaar}`, `archive`, `teamLinks` read: true). Blijft afgeschermd: `members` (e-mails), `editions/{jaar}/teams` (inschrijvingen, betaalstatus), `matrix` (nummers van komende edities!), `private`. Login staat niet in het menu: teamleden gaan naar `#/login`. Nooit e-mails of bedragen in publieke documenten (daarom bewaart `teamLinks.by` de naam, geen e-mail).
 
 ## Datamodel (Firestore)
 - `members/{email}`: `{ name, role: 'lid' }`

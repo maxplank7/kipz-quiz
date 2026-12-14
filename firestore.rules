@@ -16,9 +16,9 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if isAdmin();
     }
-    // Edities (archief + actieve editie)
+    // Edities (archief + actieve editie): publiek leesbaar, zoals de uitslagen op het forum
     match /editions/{year} {
-      allow read: if isMember();
+      allow read: if true;
       allow write: if isAdmin();
       match /teams/{nr} {
         allow read: if isMember();
@@ -31,11 +31,12 @@ service cloud.firestore {
     }
     // Koppelingen tussen ploegen (doorstarts, andere naam): alle leden mogen koppelen
     match /teamLinks/{id} {
-      allow read, write: if isMember();
+      allow read: if true;
+      allow write: if isMember();
     }
-    // Archief: nummers per editie
+    // Archief: nummers per editie (publiek)
     match /archive/{doc} {
-      allow read: if isMember();
+      allow read: if true;
       allow write: if isAdmin();
     }
     // Alles wat enkel voor beheer is (contactgegevens, financien)
