@@ -63,6 +63,23 @@ function songPct(s, teams) {
   return p.length && teams ? Math.round(100 * p.reduce((a, b) => a + b, 0) / p.length / teams) : null;
 }
 
+/* ---------- M3-bouwstenen ---------- */
+const ICONS = {
+  back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+  search: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
+};
+const svg = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+const backLink = (href, label) => `<a class="back" href="${href}">${svg('back')}${esc(label)}</a>`;
+// tabel op brede schermen, lijst op gsm (CSS kiest)
+const both = (wide, compact) => `<div class="wide-only">${wide}</div><div class="compact-only">${compact}</div>`;
+const searchBar = (id, ph) => `<div class="search">${svg('search')}<input id="${id}" type="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" autocomplete="off"><button class="clear" id="${id}X" hidden aria-label="Wissen">${svg('close')}</button></div>`;
+function wireSearch(id, run) {
+  const i = $('#' + id), x = $('#' + id + 'X');
+  i.oninput = () => { x.hidden = !i.value; run(); };
+  x.onclick = () => { i.value = ''; x.hidden = true; i.focus(); run(); };
+}
+
 /* ---------- auth ---------- */
 // Het archief is publiek: zonder login kan iedereen alles lezen. Teamleden loggen in via #/login
 // (staat bewust niet in het menu) om te koppelen en te beheren.
@@ -168,18 +185,29 @@ function hallOfFame(eds) {
 async function viewArchief() {
   const eds = (await loadEditions()).filter(e => e.status === 'archief');
   const hof = hallOfFame(eds);
+  const note = e => e.rounds?.length || !e.hasRanking ? '' : 'enkel eindstand + nummers';
   app.innerHTML = `<h1>Archief</h1>
-    <div class="grid">${eds.map(e => `<a class="card" href="#/editie/${e.year}">
+    ${both(`<div class="grid">${eds.map(e => `<a class="card" href="#/editie/${e.year}">
       <div class="year">${e.year}</div><div class="title">${esc(e.title)}</div>
-      <p class="small muted">${esc(fmtDate(e.date))} · ${esc(e.venue || '')} · ${e.teams || '?'} ploegen</p>
-      <p>🏆 ${esc(e.winner)} <span class="muted">${e.winScore ?? ''}${e.maxPoints ? '/' + e.maxPoints : ''}</span></p>
-      ${e.rounds?.length || !e.hasRanking ? '' : '<span class="pill">enkel eindstand + nummers</span>'}</a>`).join('')}</div>
-    <h2 style="margin-top:2rem">Hall of Fame</h2>
+      <p class="small muted" style="margin:4px 0 8px">${esc(fmtDate(e.date))} · ${esc(e.venue || '')} · ${e.teams || '?'} ploegen</p>
+      <p style="margin:0">🏆 ${esc(e.winner)} <span class="muted">${e.winScore ?? ''}${e.maxPoints ? '/' + e.maxPoints : ''}</span></p>
+      ${note(e) ? `<span class="pill" style="margin-top:8px">${note(e)}</span>` : ''}</a>`).join('')}</div>`,
+    `<div class="list">${eds.map(e => `<a class="li two" href="#/editie/${e.year}">
+      <span class="lead yr">${e.year}</span>
+      <span class="body"><span class="hl" style="display:block;font-weight:800;color:var(--primary)">${esc(e.title)}</span>
+        <span class="sup" style="display:block">🏆 ${esc(e.winner)} · ${e.winScore ?? ''}${e.maxPoints ? '/' + e.maxPoints : ''}</span></span>
+      <span class="trail">${e.teams || '?'}<br>ploegen</span></a>`).join('')}</div>`)}
+    <h2>Hall of Fame</h2>
     <p class="muted small">Overwinningen, podiums en deelnames sinds 2017.</p>
-    <div class="tablewrap"><table><thead><tr><th>Ploeg</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Deelnames</th><th class="num">Beste %</th><th>Jaren</th></tr></thead>
+    ${both(`<div class="tablewrap"><table><thead><tr><th>Ploeg</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Deelnames</th><th class="num">Beste %</th><th>Jaren</th></tr></thead>
     <tbody>${hof.map(t => `<tr><td><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a></td>
       <td class="num medal">${t.wins || ''}</td><td class="num">${t.podium}</td><td class="num">${t.played || ''}</td>
-      <td class="num">${fmtPct(t.best)}</td><td class="small muted">${t.years.sort().join(', ')}</td></tr>`).join('')}</tbody></table></div>`;
+      <td class="num">${fmtPct(t.best)}</td><td class="small muted">${t.years.sort().join(', ')}</td></tr>`).join('')}</tbody></table></div>`,
+    `<div class="list">${hof.map((t, i) => `<a class="li two" href="#/ploeg/${encodeURIComponent(t.key)}">
+      <span class="lead">${i + 1}</span>
+      <span class="body"><span class="hl" style="display:block">${esc(t.name)}</span>
+        <span class="sup" style="display:block">${t.podium}× podium · ${t.played} deelnames · beste ${fmtPct(t.best)}</span></span>
+      <span class="trail medal">${t.wins ? '🏆 ' + t.wins : ''}</span></a>`).join('')}</div>`)}`;
 }
 
 async function viewEditie(year) {
@@ -189,28 +217,31 @@ async function viewEditie(year) {
   const songs = (await loadSongs()).filter(s => String(s.year) === String(year));
   const R = e.ranking || [], rounds = e.rounds || [];
   const avg = R.length ? R.reduce((a, t) => a + t.total, 0) / R.length : null;
-  app.innerHTML = `<a href="#/archief" class="small">← archief</a>
+  app.innerHTML = `${backLink('#/archief', 'Archief')}
     <h1>${e.year} · ${esc(e.title)}</h1>
-    <p class="muted">${esc(fmtDate(e.date))} · ${esc(e.venue || '')}${e.forum ? ` · <a href="${esc(e.forum)}" target="_blank" rel="noopener">bespreking op muziekquizzen.be</a>` : ''}</p>
+    <p class="muted small">${esc(fmtDate(e.date))} · ${esc(e.venue || '')}${e.forum ? ` · <a href="${esc(e.forum)}" target="_blank" rel="noopener">bespreking op muziekquizzen.be</a>` : ''}</p>
     <div class="stats">
       <div class="stat"><b>${e.teams ?? '?'}</b>ploegen</div>
-      <div class="stat"><b>${e.maxPoints ?? '?'}</b>max punten</div>
-      <div class="stat"><b>${e.winScore ?? '?'}</b>winnaar</div>
+      <div class="stat"><b>${e.winScore ?? '?'}/${e.maxPoints ?? '?'}</b>winnaar</div>
       ${avg ? `<div class="stat"><b>${fmtPct(pct(avg, e.maxPoints))}</b>gemiddelde</div>` : ''}
       <div class="stat"><b>${songs.length}</b>vragen</div>
     </div>
-    <div class="tabs" id="tabs">
-      ${R.length ? '<button data-t="klassement">Klassement</button>' : ''}${rounds.length ? '<button data-t="rondes">Rondes</button>' : ''}
-      <button data-t="nummers">Nummers</button></div>
+    <div class="tabs" id="tabs" role="tablist">
+      ${R.length ? '<button data-t="klassement" role="tab">Klassement</button>' : ''}${rounds.length ? '<button data-t="rondes" role="tab">Rondes</button>' : ''}
+      <button data-t="nummers" role="tab">Nummers</button></div>
     <div id="tab"></div>`;
   const tabs = {
     klassement() {
-      return `<div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Ploeg</th><th class="num">Totaal</th><th class="num">%</th>
+      return both(`<div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Ploeg</th><th class="num">Totaal</th><th class="num">%</th>
         ${rounds.map(r => `<th class="num" title="${esc(r.name)} (max ${r.max ?? '?'})">${esc(shortRound(r.name))}</th>`).join('')}</tr></thead>
         <tbody>${R.map(t => `<tr class="${t.rank <= 3 ? 'podium' : ''}"><td class="num">${t.rank}</td>
           <td><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a></td>
           <td class="num"><b>${t.total}</b></td><td class="num">${fmtPct(pct(t.total, e.maxPoints))}</td>
-          ${(t.scores || []).map(s => `<td class="num">${s ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+          ${(t.scores || []).map(s => `<td class="num">${s ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
+      `<div class="list">${R.map(t => `<a class="li ${t.rank <= 3 ? 'podium' : ''}" href="#/ploeg/${encodeURIComponent(t.key)}">
+          <span class="lead">${t.rank}</span>
+          <span class="body"><span class="hl wrap" style="display:block">${esc(t.name)}</span></span>
+          <span class="trail"><b>${t.total}</b>${fmtPct(pct(t.total, e.maxPoints))}</span></a>`).join('')}</div>`);
     },
     rondes() {
       const rows = rounds.map((r, i) => {
@@ -218,30 +249,39 @@ async function viewEditie(year) {
         const a = v.reduce((x, y) => x + y, 0) / (v.length || 1);
         return { name: r.name, max: r.max, avg: a, p: pct(a, r.max), min: Math.min(...v), mx: Math.max(...v) };
       });
-      return `<div class="tablewrap"><table><thead><tr><th>Ronde</th><th class="num">Max</th><th class="num">Gem.</th><th class="num">%</th><th></th><th class="num">Laagste</th><th class="num">Hoogste</th></tr></thead>
+      return both(`<div class="tablewrap"><table><thead><tr><th>Ronde</th><th class="num">Max</th><th class="num">Gem.</th><th class="num">%</th><th></th><th class="num">Laagste</th><th class="num">Hoogste</th></tr></thead>
         <tbody>${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${r.max ?? ''}</td><td class="num">${r.avg.toFixed(1)}</td>
           <td class="num">${fmtPct(r.p)}</td><td><div class="bar"><i style="width:${r.p || 0}%"></i></div></td>
-          <td class="num">${r.min}</td><td class="num">${r.mx}</td></tr>`).join('')}</tbody></table></div>`;
+          <td class="num">${r.min}</td><td class="num">${r.mx}</td></tr>`).join('')}</tbody></table></div>`,
+      `<div class="list">${rows.map(r => `<div class="li two">
+          <span class="body"><span class="hl" style="display:block">${esc(r.name)}</span>
+            <span class="sup" style="display:block">gem. ${r.avg.toFixed(1)}/${r.max ?? '?'} · laagste ${r.min} · hoogste ${r.mx}</span>
+            <span class="bar" style="display:block;margin-top:6px"><i style="width:${r.p || 0}%"></i></span></span>
+          <span class="trail"><b>${fmtPct(r.p)}</b></span></div>`).join('')}</div>`);
     },
     nummers() { return songTable(songs, e.teams, false); }
   };
-  const show = t => { document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $('#tab').innerHTML = tabs[t](); };
+  const show = t => { document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); $('#tab').innerHTML = tabs[t](); };
   $('#tabs').onclick = ev => ev.target.dataset.t && show(ev.target.dataset.t);
   show(R.length ? 'klassement' : 'nummers');
 }
 const shortRound = n => { const m = String(n).match(/^(?:R|T)?\s*(\d+)/i); return /tafel|^T\d/i.test(n) ? 'T' + (n.match(/\d/)?.[0] || '') : (m ? 'R' + m[1] : String(n).slice(0, 6)); };
 
 function songTable(songs, teams, withYear) {
-  const sorted = songs;
-  return `<div class="tablewrap"><table><thead><tr>${withYear ? '<th>Jaar</th>' : ''}<th>Ronde</th><th>Uitvoerder</th><th>Titel</th>
+  const tOf = s => teams ?? (S.editions?.find(e => e.year === s.year)?.teams);
+  const lbl = s => s.label ? `<span class="lbl ${esc(s.label)}">${esc(s.label)}</span>` : '';
+  const pc = s => { const v = songPct(s, tOf(s)); return v != null ? v + '%' : ''; };
+  if (!songs.length) return '<p class="muted">Geen nummers gevonden.</p>';
+  return both(`<div class="tablewrap"><table><thead><tr>${withYear ? '<th>Jaar</th>' : ''}<th>Ronde</th><th>Uitvoerder</th><th>Titel</th>
     <th class="num">Artiest juist</th><th class="num">Titel juist</th><th class="num">%</th><th>Niveau</th></tr></thead>
-    <tbody>${sorted.map(s => {
-      const t = teams ?? (S.editions?.find(e => e.year === s.year)?.teams);
-      return `<tr>${withYear ? `<td><a href="#/editie/${s.year}">${s.year}</a></td>` : ''}<td class="small">${esc(s.round)}${s.sub ? ' · <span class="muted">' + esc(s.sub) + '</span>' : ''}</td>
+    <tbody>${songs.map(s => `<tr>${withYear ? `<td><a href="#/editie/${s.year}">${s.year}</a></td>` : ''}<td class="small">${esc(s.round)}${s.sub ? ' · <span class="muted">' + esc(s.sub) + '</span>' : ''}</td>
       <td>${esc(s.artist)}</td><td>${esc(s.title)}</td><td class="num">${s.okA ?? ''}</td><td class="num">${s.okT ?? ''}</td>
-      <td class="num">${songPct(s, t) ?? ''}${songPct(s, t) != null ? '%' : ''}</td>
-      <td>${s.label ? `<span class="lbl ${esc(s.label)}">${esc(s.label)}</span>` : ''}</td></tr>`;
-    }).join('')}</tbody></table></div>`;
+      <td class="num">${pc(s)}</td><td>${lbl(s)}</td></tr>`).join('')}</tbody></table></div>`,
+  `<div class="list">${songs.map(s => `<div class="li two">
+      <span class="body"><span class="hl" style="display:block">${esc(s.artist)}${s.artist && s.title ? ' – ' : ''}${esc(s.title)}</span>
+        <span class="sup" style="display:block">${withYear ? s.year + ' · ' : ''}${esc(s.round)}${s.sub ? ' · ' + esc(s.sub) : ''}</span>
+        <span class="sup" style="display:block">${s.okA != null ? 'artiest ' + s.okA : ''}${s.okA != null && s.okT != null ? ' · ' : ''}${s.okT != null ? 'titel ' + s.okT : ''}</span></span>
+      <span class="trail"><b>${pc(s)}</b>${lbl(s)}</span></div>`).join('')}</div>`);
 }
 
 async function viewPloeg(k) {
@@ -254,22 +294,31 @@ async function viewPloeg(k) {
     if (!ts.length && !e.ranking?.length && (e.winnerKey === k)) rows.push({ e, t: { name: e.winner, rank: 1, total: e.winScore } });
   }
   const name = rows[0]?.t.name || k;
+  const seenK = new Set([key(name)]);
+  const others = rows.map(r => r.t.name).filter(n => !seenK.has(key(n)) && seenK.add(key(n)));
   // namen per eigen key, voor de lijst met koppelingen
   const nameOf = {};
   eds.forEach(e => (e.ranking || []).forEach(t => { nameOf[t.ownKey] ||= { name: t.name, years: [] }; nameOf[t.ownKey].years.push(e.year); }));
   const linked = Object.keys(S.links || {}).filter(f => canon(f) === k);
-  app.innerHTML = `<a href="#/ploegen" class="small">← alle ploegen</a><h1>${esc(name)}</h1>
+  app.innerHTML = `${backLink('#/ploegen', 'Alle ploegen')}<h1>${esc(name)}</h1>
+    ${others.length ? `<p class="muted small">Ook als: ${others.map(esc).join(', ')}</p>` : ''}
     <div class="stats"><div class="stat"><b>${rows.length}</b>deelnames</div>
-      <div class="stat"><b>${rows.filter(r => r.t.rank === 1).length}</b>🏆</div>
+      <div class="stat"><b>${rows.filter(r => r.t.rank === 1).length}</b>🏆 gewonnen</div>
       <div class="stat"><b>${rows.filter(r => r.t.rank <= 3).length}</b>podium</div></div>
-    <div class="tablewrap"><table><thead><tr><th>Jaar</th><th>Editie</th><th>Naam toen</th><th class="num">Plaats</th><th class="num">Punten</th><th class="num">%</th></tr></thead>
+    ${both(`<div class="tablewrap"><table><thead><tr><th>Jaar</th><th>Editie</th><th>Naam toen</th><th class="num">Plaats</th><th class="num">Punten</th><th class="num">%</th></tr></thead>
     <tbody>${rows.map(({ e, t }) => `<tr class="${t.rank <= 3 ? 'podium' : ''}"><td><a href="#/editie/${e.year}">${e.year}</a></td><td>${esc(e.title)}</td><td>${esc(t.name)}</td>
-      <td class="num">${t.rank}${e.teams ? '/' + e.teams : ''}</td><td class="num">${t.total ?? ''}</td><td class="num">${fmtPct(pct(t.total, e.maxPoints))}</td></tr>`).join('')}</tbody></table></div>
-    ${linked.length ? `<h2 style="margin-top:1.5rem">Gekoppeld</h2>
+      <td class="num">${t.rank}${e.teams ? '/' + e.teams : ''}</td><td class="num">${t.total ?? ''}</td><td class="num">${fmtPct(pct(t.total, e.maxPoints))}</td></tr>`).join('')}</tbody></table></div>`,
+    `<div class="list">${rows.map(({ e, t }) => `<a class="li two ${t.rank <= 3 ? 'podium' : ''}" href="#/editie/${e.year}">
+      <span class="lead yr">${e.year}</span>
+      <span class="body"><span class="hl" style="display:block">${esc(e.title)}</span>
+        <span class="sup" style="display:block">${key(t.name) !== key(name) ? 'als ' + esc(t.name) + ' · ' : ''}${t.total ?? ''} punten · ${fmtPct(pct(t.total, e.maxPoints))}</span></span>
+      <span class="trail"><b>${t.rank}</b>van ${e.teams ?? '?'}</span></a>`).join('')}</div>`)}
+    ${linked.length ? `<h2>Gekoppeld</h2>
       <p class="muted small">Deze ploegen tellen mee als ${esc(name)}.</p>
-      <div class="tablewrap"><table><tbody>${linked.map(f => `<tr><td>${esc(nameOf[f]?.name || f)}</td><td class="small muted">${(nameOf[f]?.years || []).sort().join(', ')}</td>
-        ${isMember() ? `<td><button class="btn ghost small" data-unlink="${esc(f)}">Ontkoppelen</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}
-    ${isMember() ? `<p class="muted small" style="margin-top:1rem">Is dit dezelfde ploeg als een andere (doorstart of andere naam)? Koppel ze via <a href="#/ploegen">Ploegen</a>.</p>` : ''}`;
+      <div class="list">${linked.map(f => `<div class="li two"><span class="body"><span class="hl" style="display:block">${esc(nameOf[f]?.name || f)}</span>
+        <span class="sup" style="display:block">${(nameOf[f]?.years || []).sort().join(', ')}</span></span>
+        ${isMember() ? `<button class="btn ghost small" data-unlink="${esc(f)}">Ontkoppelen</button>` : ''}</div>`).join('')}</div>` : ''}
+    ${isMember() ? `<p class="muted small" style="margin-top:16px">Is dit dezelfde ploeg als een andere (doorstart of andere naam)? Koppel ze via <a href="#/ploegen">Ploegen</a>.</p>` : ''}`;
   app.onclick = async ev => {
     const f = ev.target.dataset?.unlink; if (!f || !isMember()) return;
     if (!confirm(`${nameOf[f]?.name || f} ontkoppelen?`)) return;
@@ -282,13 +331,16 @@ async function viewAllePloegen() {
   const eds = await loadEditions();
   const all = allTeams(eds);
   const sel = new Set();
+  const member = isMember();
+  const SORTS = { n: 'meeste deelnames', last: 'laatst meegedaan', rank: 'beste plaats', name: 'naam' };
   app.innerHTML = `<h1>Ploegen</h1>
-    <p class="muted">Alle ${all.length} ploegen die ooit meededen aan KIPZ, sinds 2017.${isMember() ? ' Is een ploeg een doorstart van een andere, of staat ze er onder een andere naam? Vink ze aan en koppel ze: dan tellen ze als één ploeg in de Hall of Fame en op het ploegprofiel.' : ''}</p>
-    <div class="row"><input id="q" placeholder="Zoek ploeg…" style="flex:1;min-width:220px">
-      <select id="sort"><option value="n">meeste deelnames</option><option value="name">naam</option><option value="last">laatst meegedaan</option><option value="rank">beste plaats</option></select></div>
-    <div class="card" id="bar" hidden style="position:sticky;top:4rem;z-index:4;margin:.8rem 0;border-color:var(--red)"></div>
+    <p class="muted">Alle ${all.length} ploegen die ooit meededen aan KIPZ, sinds 2017.${member ? ' Is een ploeg een doorstart van een andere, of staat ze er onder een andere naam? Vink ze aan en koppel ze: dan tellen ze als één ploeg in de Hall of Fame en op het ploegprofiel.' : ''}</p>
+    ${searchBar('q', 'Zoek ploeg')}
+    <div class="chips"><select class="chip" id="sort" aria-label="Sorteren">${Object.entries(SORTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+    <div class="card" id="bar" hidden style="position:sticky;top:calc(var(--appbar-h) + 8px);z-index:12;margin:8px 0;border-color:var(--accent)"></div>
     <p class="small muted" id="cnt"></p><div id="res"></div>`;
   const norm = v => v.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const span = ys => ys.length > 1 ? `${ys[0]}–${ys[ys.length - 1]}` : String(ys[0]);
   const render = () => {
     const q = norm($('#q').value.trim()), so = $('#sort').value;
     let r = all.filter(t => !q || [...t.names].some(n => norm(n).includes(q)));
@@ -296,24 +348,34 @@ async function viewAllePloegen() {
       last: (a, b) => b.last - a.last || b.years.length - a.years.length, rank: (a, b) => a.bestRank - b.bestRank || b.years.length - a.years.length }[so];
     r.sort(cmp);
     $('#cnt').textContent = `${r.length} ploegen`;
-    $('#res').innerHTML = `<div class="tablewrap"><table><thead><tr>${isMember() ? '<th></th>' : ''}<th>Ploeg</th><th class="num">Deelnames</th><th>Jaren</th><th class="num">Beste plaats</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Beste %</th></tr></thead>
+    if (!r.length) { $('#res').innerHTML = '<p class="muted">Geen ploegen gevonden.</p>'; return; }
+    const box = t => `<input type="checkbox" data-k="${esc(t.key)}" ${sel.has(t.key) ? 'checked' : ''} aria-label="${esc(t.name)} selecteren">`;
+    $('#res').innerHTML = both(`<div class="tablewrap"><table><thead><tr>${member ? '<th></th>' : ''}<th>Ploeg</th><th class="num">Deelnames</th><th>Jaren</th><th class="num">Beste plaats</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Beste %</th></tr></thead>
       <tbody>${r.map(t => { const other = [...t.names].filter(n => n !== t.name); return `<tr>
-        ${isMember() ? `<td><input type="checkbox" data-k="${esc(t.key)}" ${sel.has(t.key) ? 'checked' : ''}></td>` : ''}
+        ${member ? `<td>${box(t)}</td>` : ''}
         <td style="white-space:normal"><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a>${other.length ? `<br><span class="small muted">ook: ${other.map(esc).join(', ')}</span>` : ''}</td>
         <td class="num">${t.years.length}</td><td class="small muted">${t.years.join(', ')}</td><td class="num">${t.bestRank ?? ''}</td>
-        <td class="num medal">${t.wins || ''}</td><td class="num">${t.podium || ''}</td><td class="num">${fmtPct(t.best)}</td></tr>`; }).join('')}</tbody></table></div>`;
+        <td class="num medal">${t.wins || ''}</td><td class="num">${t.podium || ''}</td><td class="num">${fmtPct(t.best)}</td></tr>`; }).join('')}</tbody></table></div>`,
+    `<div class="list">${r.map(t => `<div class="li two" style="padding:0;gap:0">
+        ${member ? `<label class="pick" style="margin:0 0 0 4px">${box(t)}</label>` : ''}
+        <a class="li two" style="flex:1;border:0;min-width:0;${member ? 'padding-left:4px' : ''}" href="#/ploeg/${encodeURIComponent(t.key)}">
+          <span class="body"><span class="hl" style="display:block">${esc(t.name)}</span>
+            <span class="sup" style="display:block">${t.years.length}× · ${span(t.years)} · beste plaats ${t.bestRank ?? '?'}</span></span>
+          <span class="trail medal">${t.wins ? '🏆 ' + t.wins : ''}</span></a></div>`).join('')}</div>`);
   };
   const bar = () => {
     const picked = all.filter(t => sel.has(t.key)).sort((a, b) => b.last - a.last);
     $('#bar').hidden = !picked.length;
     if (!picked.length) return;
-    $('#bar').innerHTML = picked.length < 2 ? `<p>Vink nog een ploeg aan om te koppelen. <button class="btn ghost small" id="clr">Wissen</button></p>`
+    $('#bar').innerHTML = picked.length < 2 ? `<div class="row"><span>Vink nog een ploeg aan om te koppelen.</span> <button class="btn ghost small" id="clr">Wissen</button></div>`
       : `<div class="row"><b>${picked.length} ploegen koppelen.</b> Hoofdnaam:
-        <select id="main">${picked.map(t => `<option value="${esc(t.key)}">${esc(t.name)} (${t.years.join(', ')})</option>`).join('')}</select>
+        <select id="main" style="max-width:100%">${picked.map(t => `<option value="${esc(t.key)}">${esc(t.name)} (${t.years.join(', ')})</option>`).join('')}</select>
         <button class="btn small" id="link">Koppelen</button><button class="btn ghost small" id="clr">Wissen</button></div>`;
   };
-  $('#q').oninput = render; $('#sort').onchange = render;
-  $('#res').onchange = ev => { const k = ev.target.dataset.k; if (!k) return; ev.target.checked ? sel.add(k) : sel.delete(k); bar(); };
+  wireSearch('q', render); $('#sort').onchange = render;
+  // vinkjes staan zowel in de tabel als in de lijst: hou ze gelijk
+  $('#res').onchange = ev => { const k = ev.target.dataset.k; if (!k) return; ev.target.checked ? sel.add(k) : sel.delete(k);
+    document.querySelectorAll(`#res input[data-k="${CSS.escape(k)}"]`).forEach(c => c.checked = ev.target.checked); bar(); };
   $('#bar').onclick = async ev => {
     if (ev.target.id === 'clr') { sel.clear(); render(); bar(); }
     if (ev.target.id !== 'link') return;
@@ -336,20 +398,24 @@ async function viewAllePloegen() {
 async function viewNummers() {
   await loadEditions();
   const all = await loadSongs();
+  const LV = ['weggever', 'makkelijk', 'gemiddeld', 'moeilijk', 'kraker'];
+  let lvl = '';
   app.innerHTML = `<h1>Nummers</h1>
     <p class="muted">Alle ${all.length} vragen uit ${new Set(all.map(s => s.year)).size} edities. Zoek op artiest, titel of ronde, bijvoorbeeld om te checken of iets al gevraagd is.</p>
-    <div class="row"><input id="q" placeholder="Zoek…" style="flex:1;min-width:220px" autofocus>
-      <select id="lvl"><option value="">alle niveaus</option>${['weggever', 'makkelijk', 'gemiddeld', 'moeilijk', 'kraker'].map(l => `<option>${l}</option>`).join('')}</select></div>
+    ${searchBar('q', 'Zoek artiest, titel of ronde')}
+    <div class="chips" id="lvl">${LV.map(l => `<button class="chip" data-l="${l}">${l}</button>`).join('')}</div>
     <p class="small muted" id="cnt"></p><div id="res"></div>`;
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const run = () => {
-    const q = norm($('#q').value.trim()), l = $('#lvl').value;
-    let r = all.filter(s => (!l || s.label === l) && (!q || norm(`${s.artist} ${s.title} ${s.round} ${s.sub}`).includes(q)));
+    const q = norm($('#q').value.trim());
+    let r = all.filter(s => (!lvl || s.label === lvl) && (!q || norm(`${s.artist} ${s.title} ${s.round} ${s.sub}`).includes(q)));
     r.sort((a, b) => b.year - a.year);
     $('#cnt').textContent = `${r.length} resultaten${r.length > 300 ? ' (eerste 300 getoond)' : ''}`;
     $('#res').innerHTML = songTable(r.slice(0, 300), null, true);
   };
-  $('#q').oninput = run; $('#lvl').onchange = run; run();
+  $('#lvl').onclick = ev => { const l = ev.target.closest('.chip')?.dataset.l; if (!l) return; lvl = lvl === l ? '' : l;
+    document.querySelectorAll('#lvl .chip').forEach(c => c.classList.toggle('on', c.dataset.l === lvl)); run(); };
+  wireSearch('q', run); run();
 }
 
 async function viewPloegen() {

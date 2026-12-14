@@ -48,7 +48,8 @@
 ## Status
 - Matrix staat voorlopig uit (`MATRIX_ON = false` in `js/app.js`): geen menu, geen routes, geen kaart in Beheer. Code en data blijven.
 - Volgende editie staat voorlopig uit (`NEXT_ON = false` in `js/app.js`): geen Inschrijvingen-pagina (`#/inschrijvingen`, ploegen 2027), geen kaart 'volgende editie' op Home, geen Editie-kaart in Beheer.
-- Huisstijl in light mode (wit/lichtgrijs, groen als tekstkleur, geel enkel als markering).
+- Huisstijl in light mode, opgebouwd volgens Material 3 (https://m3.material.io/) met eigen CSS (geen bibliotheek): kleurrollen in `:root` van `css/app.css` (groen = primary, rood = accent, geel = markering), M3-typeschaal, raakvlakken minstens 48px.
+- Responsief: onder 600px navigatiebalk onderaan en lijsten (`.list`/`.li`) in plaats van tabellen; vanaf 600px navigatierail links en tabellen. In `js/app.js` geeft `both(tabel, lijst)` beide weer en kiest de CSS (`.wide-only`/`.compact-only`). Verder: `searchBar`/`wireSearch` (M3-zoekbalk), filter-chips, `backLink`, tabs die bovenaan blijven, snackbar (`toast`). Getest op 360, 375, 768 en 1280px.
 - Dag 1 klaar: login met rollen, archief (9 edities), Hall of Fame, ploegprofielen, nummers zoeken, ploegen 2027, beheer (leden, editie, import, back-up json).
 - Dag 2 klaar: matrix. Regels gepubliceerd op 14/12/2026 via de Firebase CLI. Matrix 2026 nog niet geimporteerd (matrix staat nu toch uit).
 
