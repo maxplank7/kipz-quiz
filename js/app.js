@@ -55,6 +55,15 @@ async function loadSongs() {
   const snap = await getDocs(collection(db, 'archive'));
   S.songs = [];
   snap.docs.forEach(d => { const { year, songs = [] } = d.data(); songs.forEach(s => S.songs.push({ ...s, year })); });
+  // tafelrondes 2026: artiest staat in de titel ("David Bowie – \"Heroes\"")
+  S.songs.forEach(s => { const m = !s.artist && String(s.title || '').match(/^(.+?)\s+[–-]\s+(.+)$/);
+    if (m) { s.artist = m[1].trim(); s.title = m[2].trim().replace(/^"(.*)"$/, '$1'); } });
+  // een ronde waar elk nummer 0/0 heeft, is nog niet geteld (bv. 2026): geen data, geen krakers
+  const byRound = {};
+  S.songs.forEach(s => (byRound[s.year + '|' + s.round] ||= []).push(s));
+  Object.values(byRound).forEach(r => {
+    if (r.length > 2 && r.every(s => !s.okA && !s.okT)) r.forEach(s => { s.okA = s.okT = null; s.label = ''; });
+  });
   return S.songs;
 }
 const activeEdition = () => (S.editions || []).find(e => e.status !== 'archief');
@@ -67,6 +76,8 @@ function songPct(s, teams) {
 const ICONS = {
   back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
   search: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  play: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z',
+  headphones: 'M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z',
   close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
 };
 const svg = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -122,14 +133,14 @@ initMatrix({ S, app, esc, toast, $, loadEditions, loadSongs, isAdmin, addUnsub: 
 const routes = {
   ...(MATRIX_ON ? { matrix: viewMatrix, ronde: viewRonde } : {}),
   '': viewHome, login: viewLogin, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
-  nummers: viewNummers, ploegen: viewAllePloegen, beheer: viewBeheer,
+  nummers: viewNummers, artiest: viewArtiest, ploegen: viewAllePloegen, beheer: viewBeheer,
   ...(NEXT_ON ? { inschrijvingen: viewPloegen } : {})
 };
 async function route() {
   if (!S.role) return;
-  cleanup();
+  cleanup(); SONGREG.length = 0; $('#sheet')?.open && $('#sheet').close();
   const [name, ...args] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + ({ ronde: 'matrix', editie: 'archief', ploeg: 'ploegen' }[name] || name || '')));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + ({ ronde: 'matrix', editie: 'archief', ploeg: 'ploegen', artiest: 'nummers' }[name] || name || '')));
   const fn = routes[name] || viewHome;
   app.innerHTML = '<p class="muted center">Laden…</p>';
   try { await fn(...args); } catch (e) { console.error(e); app.innerHTML = `<div class="card"><h2>Er ging iets mis</h2><p class="muted">${esc(e.message)}</p></div>`; }
@@ -267,23 +278,6 @@ async function viewEditie(year) {
 }
 const shortRound = n => { const m = String(n).match(/^(?:R|T)?\s*(\d+)/i); return /tafel|^T\d/i.test(n) ? 'T' + (n.match(/\d/)?.[0] || '') : (m ? 'R' + m[1] : String(n).slice(0, 6)); };
 
-function songTable(songs, teams, withYear) {
-  const tOf = s => teams ?? (S.editions?.find(e => e.year === s.year)?.teams);
-  const lbl = s => s.label ? `<span class="lbl ${esc(s.label)}">${esc(s.label)}</span>` : '';
-  const pc = s => { const v = songPct(s, tOf(s)); return v != null ? v + '%' : ''; };
-  if (!songs.length) return '<p class="muted">Geen nummers gevonden.</p>';
-  return both(`<div class="tablewrap"><table><thead><tr>${withYear ? '<th>Jaar</th>' : ''}<th>Ronde</th><th>Uitvoerder</th><th>Titel</th>
-    <th class="num">Artiest juist</th><th class="num">Titel juist</th><th class="num">%</th><th>Niveau</th></tr></thead>
-    <tbody>${songs.map(s => `<tr>${withYear ? `<td><a href="#/editie/${s.year}">${s.year}</a></td>` : ''}<td class="small">${esc(s.round)}${s.sub ? ' · <span class="muted">' + esc(s.sub) + '</span>' : ''}</td>
-      <td>${esc(s.artist)}</td><td>${esc(s.title)}</td><td class="num">${s.okA ?? ''}</td><td class="num">${s.okT ?? ''}</td>
-      <td class="num">${pc(s)}</td><td>${lbl(s)}</td></tr>`).join('')}</tbody></table></div>`,
-  `<div class="list">${songs.map(s => `<div class="li two">
-      <span class="body"><span class="hl" style="display:block">${esc(s.artist)}${s.artist && s.title ? ' – ' : ''}${esc(s.title)}</span>
-        <span class="sup" style="display:block">${withYear ? s.year + ' · ' : ''}${esc(s.round)}${s.sub ? ' · ' + esc(s.sub) : ''}</span>
-        <span class="sup" style="display:block">${s.okA != null ? 'artiest ' + s.okA : ''}${s.okA != null && s.okT != null ? ' · ' : ''}${s.okT != null ? 'titel ' + s.okT : ''}</span></span>
-      <span class="trail"><b>${pc(s)}</b>${lbl(s)}</span></div>`).join('')}</div>`);
-}
-
 async function viewPloeg(k) {
   const eds = await loadEditions();
   k = canon(k);
@@ -395,27 +389,199 @@ async function viewAllePloegen() {
   render();
 }
 
-async function viewNummers() {
+/* ---------- nummers: tabel/lijst, detailblad, artiesten ---------- */
+const artistKey = a => key(a).replace(/^the /, '');
+const listenUrl = {
+  yt: s => 'https://www.youtube.com/results?search_query=' + encodeURIComponent([s.artist, s.title].filter(Boolean).join(' ')),
+  sp: s => 'https://open.spotify.com/search/' + encodeURIComponent([s.artist, s.title].filter(Boolean).join(' '))
+};
+const teamsOf = s => S.editions?.find(e => String(e.year) === String(s.year))?.teams;
+const SONGREG = [];  // nummers op het huidige scherm, voor het detailblad
+
+function songTable(songs, teams, withYear, opts = {}) {
+  const tOf = s => teams ?? teamsOf(s);
+  const lbl = s => s.label ? `<span class="lbl ${esc(s.label)}">${esc(s.label)}</span>` : '';
+  const pc = s => { const v = songPct(s, tOf(s)); return v != null ? v + '%' : ''; };
+  if (!songs.length) return '<p class="muted">Geen nummers gevonden.</p>';
+  const ids = songs.map(s => SONGREG.push({ ...s, teams: tOf(s) }) - 1);
+  const artistCell = s => s.artist ? `<a href="#/artiest/${encodeURIComponent(artistKey(s.artist))}">${esc(s.artist)}</a>` : '';
+  const listen = s => `<a class="icbtn" href="${listenUrl.yt(s)}" target="_blank" rel="noopener" title="Zoek op YouTube" aria-label="Zoek op YouTube">${svg('play')}</a><a class="icbtn" href="${listenUrl.sp(s)}" target="_blank" rel="noopener" title="Zoek op Spotify" aria-label="Zoek op Spotify">${svg('headphones')}</a>`;
+  return both(`<div class="tablewrap"><table><thead><tr>${opts.rank ? '<th class="num">#</th>' : ''}${withYear ? '<th>Jaar</th>' : ''}<th>Ronde</th><th>Uitvoerder</th><th>Titel</th>
+    <th class="num">Artiest juist</th><th class="num">Titel juist</th><th class="num">%</th><th>Niveau</th><th>Luisteren</th></tr></thead>
+    <tbody>${songs.map((s, i) => `<tr class="click" data-song="${ids[i]}">${opts.rank ? `<td class="num">${i + 1}</td>` : ''}${withYear ? `<td><a href="#/editie/${s.year}">${s.year}</a></td>` : ''}<td class="small">${esc(s.round)}${s.sub ? ' · <span class="muted">' + esc(s.sub) + '</span>' : ''}</td>
+      <td>${artistCell(s)}</td><td>${esc(s.title)}</td><td class="num">${s.okA ?? ''}</td><td class="num">${s.okT ?? ''}</td>
+      <td class="num">${pc(s)}</td><td>${lbl(s)}</td><td class="listen">${listen(s)}</td></tr>`).join('')}</tbody></table></div>`,
+  `<div class="list">${songs.map((s, i) => `<button class="li two" data-song="${ids[i]}">
+      ${opts.rank ? `<span class="lead">${i + 1}</span>` : ''}
+      <span class="body"><span class="hl" style="display:block">${esc(s.artist)}${s.artist && s.title ? ' – ' : ''}${esc(s.title)}</span>
+        <span class="sup" style="display:block">${withYear ? s.year + ' · ' : ''}${esc(s.round)}${s.sub ? ' · ' + esc(s.sub) : ''}</span>
+        <span class="sup" style="display:block">${s.okA != null ? 'artiest ' + s.okA : ''}${s.okA != null && s.okT != null ? ' · ' : ''}${s.okT != null ? 'titel ' + s.okT : ''}</span></span>
+      <span class="trail"><b>${pc(s)}</b>${lbl(s)}</span></button>`).join('')}</div>`);
+}
+
+// detailblad (M3 bottom sheet op gsm, dialoog op brede schermen)
+function openSong(s) {
+  let d = $('#sheet');
+  if (!d) {
+    d = document.createElement('dialog'); d.id = 'sheet'; d.className = 'sheet'; document.body.append(d);
+    d.addEventListener('click', ev => { if (ev.target === d || ev.target.closest('a,[data-close]')) d.close(); });
+  }
+  const p = songPct(s, s.teams);
+  d.innerHTML = `<div class="handle"></div><div class="in">
+    <p class="small muted" style="margin:0 0 4px"><a href="#/editie/${s.year}">${s.year}</a> · ${esc(s.round)}${s.sub ? ' · ' + esc(s.sub) : ''}</p>
+    <h2 style="margin:0 0 4px">${esc(s.title || '?')}</h2>
+    <p style="margin:0 0 16px;font-size:18px">${s.artist ? `<a href="#/artiest/${encodeURIComponent(artistKey(s.artist))}">${esc(s.artist)}</a>` : '<span class="muted">onbekende artiest</span>'}</p>
+    <div class="stats">
+      ${s.okA != null ? `<div class="stat"><b>${s.okA}${s.teams ? '/' + s.teams : ''}</b>artiest juist</div>` : ''}
+      ${s.okT != null ? `<div class="stat"><b>${s.okT}${s.teams ? '/' + s.teams : ''}</b>titel juist</div>` : ''}
+      ${p != null ? `<div class="stat"><b>${p}%</b>${esc(s.label || 'juist')}</div>` : ''}
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <a class="btn" href="${listenUrl.yt(s)}" target="_blank" rel="noopener">${svg('play')}YouTube</a>
+      <a class="btn ghost" href="${listenUrl.sp(s)}" target="_blank" rel="noopener">${svg('headphones')}Spotify</a>
+    </div>
+    ${s.artist ? `<p style="margin:16px 0 0"><a href="#/artiest/${encodeURIComponent(artistKey(s.artist))}">Alle vragen over ${esc(s.artist)}</a></p>` : ''}
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost small" data-close>Sluiten</button></div></div>`;
+  d.showModal();
+}
+document.addEventListener('click', ev => {
+  const r = ev.target.closest('[data-song]');
+  if (!r || ev.target.closest('a,input,select')) return;
+  const s = SONGREG[+r.dataset.song]; if (s) openSong(s);
+});
+
+// alle artiesten, met hun meest gebruikte schrijfwijze
+function artistIndex(songs) {
+  const m = new Map();
+  songs.forEach(s => {
+    if (!s.artist) return;
+    const k = artistKey(s.artist);
+    const a = m.get(k) || { key: k, spell: {}, songs: [] };
+    a.spell[s.artist] = (a.spell[s.artist] || 0) + 1; a.songs.push(s); m.set(k, a);
+  });
+  for (const a of m.values()) {
+    a.name = Object.entries(a.spell).sort((x, y) => y[1] - x[1])[0][0];
+    a.years = [...new Set(a.songs.map(s => s.year))].sort();
+    const ps = a.songs.map(s => songPct(s, teamsOf(s))).filter(v => v != null);
+    a.avg = ps.length ? Math.round(ps.reduce((x, y) => x + y, 0) / ps.length) : null;
+  }
+  return [...m.values()];
+}
+const yearSpan = ys => ys.length > 1 ? `${ys[0]}–${ys[ys.length - 1]}` : String(ys[0] ?? '');
+const artistRow = (a, lead) => `<a class="li two" href="#/artiest/${encodeURIComponent(a.key)}">
+  ${lead != null ? `<span class="lead">${lead}</span>` : ''}
+  <span class="body"><span class="hl" style="display:block">${esc(a.name)}</span>
+    <span class="sup" style="display:block">${a.songs.length} ${a.songs.length === 1 ? 'vraag' : 'vragen'} · ${a.years.length > 1 ? a.years.length + ' edities · ' : ''}${yearSpan(a.years)}</span></span>
+  <span class="trail">${a.avg != null ? `<b>${a.avg}%</b>gemiddeld` : ''}</span></a>`;
+
+async function viewNummers(tab) {
   await loadEditions();
   const all = await loadSongs();
   const LV = ['weggever', 'makkelijk', 'gemiddeld', 'moeilijk', 'kraker'];
-  let lvl = '';
+  const years = [...new Set(all.map(s => s.year))].sort((a, b) => b - a);
+  const SORTS = { nieuw: 'nieuwste eerst', oud: 'oudste eerst', hoog: '% hoog naar laag', laag: '% laag naar hoog', artiest: 'artiest A–Z' };
+  let lvl = '', top = 'moeilijk';
   app.innerHTML = `<h1>Nummers</h1>
-    <p class="muted">Alle ${all.length} vragen uit ${new Set(all.map(s => s.year)).size} edities. Zoek op artiest, titel of ronde, bijvoorbeeld om te checken of iets al gevraagd is.</p>
-    ${searchBar('q', 'Zoek artiest, titel of ronde')}
-    <div class="chips" id="lvl">${LV.map(l => `<button class="chip" data-l="${l}">${l}</button>`).join('')}</div>
-    <p class="small muted" id="cnt"></p><div id="res"></div>`;
+    <div class="tabs" id="tabs" role="tablist"><button data-t="zoeken" role="tab">Zoeken</button><button data-t="top" role="tab">Top 20</button></div>
+    <div id="pane-zoeken">
+      <p class="muted">Alle ${all.length} vragen uit ${years.length} edities. Zoek op artiest, titel of ronde, bijvoorbeeld om te checken of iets al gevraagd is.</p>
+      ${searchBar('q', 'Zoek artiest, titel of ronde')}
+      <div class="chips">
+        <select class="chip" id="fy" aria-label="Jaar"><option value="">alle jaren</option>${years.map(y => `<option>${y}</option>`).join('')}</select>
+        <select class="chip" id="fr" aria-label="Ronde" hidden></select>
+        <select class="chip" id="fs" aria-label="Sorteren">${Object.entries(SORTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+      </div>
+      <div class="chips" id="lvl">${LV.map(l => `<button class="chip" data-l="${l}">${l}</button>`).join('')}</div>
+      <div id="arts"></div>
+      <p class="small muted" id="cnt"></p><div id="res"></div>
+    </div>
+    <div id="pane-top" hidden>
+      <div class="chips" id="topc">
+        <button class="chip" data-v="moeilijk">moeilijkste nummers</button>
+        <button class="chip" data-v="makkelijk">makkelijkste nummers</button>
+        <button class="chip" data-v="artiesten">meest gevraagde artiesten</button>
+      </div>
+      <p class="small muted" id="topnote"></p><div id="topres"></div>
+    </div>`;
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const arts = artistIndex(all);
   const run = () => {
-    const q = norm($('#q').value.trim());
-    let r = all.filter(s => (!lvl || s.label === lvl) && (!q || norm(`${s.artist} ${s.title} ${s.round} ${s.sub}`).includes(q)));
-    r.sort((a, b) => b.year - a.year);
+    const q = norm($('#q').value.trim()), fy = $('#fy').value, fr = $('#fr').value, fs = $('#fs').value;
+    let r = all.filter(s => (!lvl || s.label === lvl) && (!fy || String(s.year) === fy) && (!fr || s.round === fr)
+      && (!q || norm(`${s.artist} ${s.title} ${s.round} ${s.sub}`).includes(q)));
+    const P = s => songPct(s, teamsOf(s)) ?? -1;
+    const cmp = { nieuw: (a, b) => b.year - a.year, oud: (a, b) => a.year - b.year, hoog: (a, b) => P(b) - P(a), laag: (a, b) => (P(a) < 0) - (P(b) < 0) || P(a) - P(b),
+      artiest: (a, b) => (!a.artist) - (!b.artist) || a.artist.localeCompare(b.artist, 'nl') }[fs];
+    r.sort(cmp);
+    // artiesten die passen bij de zoekterm
+    const hits = q.length > 1 ? arts.filter(a => norm(a.name).includes(q)).sort((a, b) => b.songs.length - a.songs.length).slice(0, 8) : [];
+    $('#arts').innerHTML = hits.length ? `<div class="chips">${hits.map(a => `<a class="chip" href="#/artiest/${encodeURIComponent(a.key)}">${esc(a.name)} · ${a.songs.length}</a>`).join('')}</div>` : '';
     $('#cnt').textContent = `${r.length} resultaten${r.length > 300 ? ' (eerste 300 getoond)' : ''}`;
-    $('#res').innerHTML = songTable(r.slice(0, 300), null, true);
+    SONGREG.length = 0;
+    $('#res').innerHTML = songTable(r.slice(0, 300), null, !fy);
   };
+  $('#fy').onchange = () => {
+    const fy = $('#fy').value, rs = [...new Set(all.filter(s => String(s.year) === fy).map(s => s.round))];
+    $('#fr').hidden = !fy;
+    $('#fr').innerHTML = `<option value="">alle rondes</option>${rs.map(r => `<option>${esc(r)}</option>`).join('')}`;
+    run();
+  };
+  $('#fr').onchange = run; $('#fs').onchange = run;
   $('#lvl').onclick = ev => { const l = ev.target.closest('.chip')?.dataset.l; if (!l) return; lvl = lvl === l ? '' : l;
     document.querySelectorAll('#lvl .chip').forEach(c => c.classList.toggle('on', c.dataset.l === lvl)); run(); };
-  wireSearch('q', run); run();
+  wireSearch('q', run);
+  const showTop = () => {
+    document.querySelectorAll('#topc .chip').forEach(c => c.classList.toggle('on', c.dataset.v === top));
+    SONGREG.length = 0;
+    if (top === 'artiesten') {
+      const a = arts.filter(x => x.songs.length > 1).sort((x, y) => y.songs.length - x.songs.length || y.years.length - x.years.length || x.name.localeCompare(y.name, 'nl')).slice(0, 20);
+      $('#topnote').textContent = 'Artiesten met de meeste vragen sinds 2017. Tik op een artiest voor al haar of zijn nummers.';
+      $('#topres').innerHTML = `<div class="list">${a.map((x, i) => artistRow(x, i + 1)).join('')}</div>`;
+      return;
+    }
+    const withP = all.map(s => ({ s, p: songPct(s, teamsOf(s)) })).filter(x => x.p != null);
+    const sum = x => (x.s.okA ?? 0) + (x.s.okT ?? 0);
+    withP.sort(top === 'moeilijk' ? (a, b) => a.p - b.p || sum(a) - sum(b) : (a, b) => b.p - a.p || sum(b) - sum(a));
+    $('#topnote').textContent = top === 'moeilijk' ? 'De nummers die het minst herkend werden (gemiddelde van artiest en titel juist).' : 'De nummers die bijna iedereen wist.';
+    $('#topres').innerHTML = songTable(withP.slice(0, 20).map(x => x.s), null, true, { rank: true });
+  };
+  $('#topc').onclick = ev => { const v = ev.target.closest('.chip')?.dataset.v; if (v) { top = v; showTop(); } };
+  const show = t => {
+    document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); });
+    $('#pane-zoeken').hidden = t !== 'zoeken'; $('#pane-top').hidden = t !== 'top';
+    history.replaceState(null, '', t === 'top' ? '#/nummers/top' : '#/nummers');
+    t === 'top' ? showTop() : run();
+  };
+  $('#tabs').onclick = ev => ev.target.dataset.t && show(ev.target.dataset.t);
+  show(tab === 'top' ? 'top' : 'zoeken');
+}
+
+async function viewArtiest(k) {
+  await loadEditions();
+  const all = await loadSongs();
+  const a = artistIndex(all).find(x => x.key === k);
+  // ook in samenwerkingen of met andere schrijfwijze, bv. "David Bowie & Queen"
+  const also = all.filter(s => s.artist && artistKey(s.artist) !== k && (' ' + artistKey(s.artist) + ' ').includes(' ' + k + ' '));
+  if (!a && !also.length) { app.innerHTML = `${backLink('#/nummers', 'Nummers')}<h1>Artiest niet gevonden</h1>`; return; }
+  const name = a?.name || k;
+  const songs = (a?.songs || []).slice().sort((x, y) => y.year - x.year);
+  const ps = songs.map(s => songPct(s, teamsOf(s))).filter(v => v != null);
+  const q = { artist: name };
+  SONGREG.length = 0;
+  app.innerHTML = `${backLink('#/nummers', 'Nummers')}<h1>${esc(name)}</h1>
+    <p class="muted small">${songs.length ? `Gevraagd in ${yearSpan(a.years)}.` : ''} Handig om herhalingen te vermijden bij het samenstellen van de quiz.</p>
+    <div class="stats">
+      <div class="stat"><b>${songs.length}</b>${songs.length === 1 ? 'vraag' : 'vragen'}</div>
+      <div class="stat"><b>${a?.years.length || 0}</b>edities</div>
+      ${ps.length ? `<div class="stat"><b>${a.avg}%</b>gemiddeld juist</div>
+      <div class="stat"><b>${Math.min(...ps)}–${Math.max(...ps)}%</b>laagste–hoogste</div>` : ''}
+    </div>
+    <div class="row" style="margin-bottom:16px">
+      <a class="btn" href="${listenUrl.yt(q)}" target="_blank" rel="noopener">${svg('play')}YouTube</a>
+      <a class="btn ghost" href="${listenUrl.sp(q)}" target="_blank" rel="noopener">${svg('headphones')}Spotify</a>
+    </div>
+    ${songs.length ? songTable(songs, null, true) : ''}
+    ${also.length ? `<h2>Ook in</h2><p class="muted small">Samenwerkingen of namen waarin ${esc(name)} voorkomt.</p>${songTable(also.sort((x, y) => y.year - x.year), null, true)}` : ''}`;
 }
 
 async function viewPloegen() {

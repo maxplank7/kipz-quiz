@@ -146,6 +146,25 @@ a.li:active,a.li:hover{background:var(--surface-container-low)}
 .wide-only{display:none}
 @media (min-width:600px){ .compact-only{display:none} .wide-only{display:block} }
 
+/* klikbare rijen, icoonknoppen */
+button.li{width:100%;background:none;border:0;border-bottom:1px solid var(--surface-container-high);font:inherit;color:inherit;text-align:left;cursor:pointer}
+button.li:hover,button.li:active{background:var(--surface-container-low)}
+tr.click{cursor:pointer}
+td.listen{padding:2px 8px}
+.icbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:20px;color:var(--on-surface-variant)}
+.icbtn:hover{background:var(--surface-container-high);color:var(--primary)}
+a.chip{text-decoration:none}
+.chip[hidden]{display:none}
+.btn svg.ic{width:18px;height:18px}
+
+/* detailblad (M3 bottom sheet op gsm, dialoog vanaf 600px) */
+dialog.sheet{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:85vh;border-radius:28px 28px 0 0;background:var(--surface-container-low);color:var(--on-surface);overflow:auto}
+dialog.sheet::backdrop{background:rgba(0,0,0,.32)}
+dialog.sheet .handle{width:32px;height:4px;border-radius:2px;background:var(--outline);opacity:.5;margin:16px auto 8px}
+dialog.sheet .in{padding:8px 24px calc(24px + var(--safe-b))}
+dialog.sheet .stat{background:var(--surface-container-lowest)}
+@media (min-width:600px){ dialog.sheet{margin:auto;border-radius:28px;max-width:560px} dialog.sheet .handle{display:none} dialog.sheet .in{padding:24px} }
+
 /* niveaulabels */
 .lbl{display:inline-flex;align-items:center;height:24px;font-size:12px;padding:0 8px;border-radius:var(--shape-s);font-weight:600;color:#fff;white-space:nowrap}
 .lbl.weggever{background:#2e7d52}.lbl.makkelijk{background:#3c7a64}.lbl.gemiddeld{background:#8a7420}.lbl.moeilijk{background:#a24a2e}.lbl.kraker{background:var(--accent-ink)}
