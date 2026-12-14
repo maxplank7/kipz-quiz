@@ -1,5 +1,5 @@
 {
- "_uitleg": "Tafelrondevragen: per jaar en ronde de vraag (q) en eventueel een beeld (img) per vraagnummer (volgorde in archief.json). Bron: Tafelronde-presentaties en -PDF's in de KIPZ-drive. Songteksten (openingszinnen, Google Translate) staan er bewust niet in.",
+ "_uitleg": "Tafelrondevragen: per jaar en ronde de vraag (q) en eventueel een beeld (img) per vraagnummer (volgorde in archief.json). Bron: Tafelronde-presentaties en -PDF's in de KIPZ-drive. Songteksten (openingszinnen, Google Translate) staan er bewust niet in. Optioneel 'nr': het vraagnummer op het blad, als dat afwijkt van de volgorde in het archief (2018 Tafelronde 2: de festivalvraag 6 ontbreekt in het archief).",
  "2018": {
   "Tafelronde 1": {
    "1": {
@@ -64,20 +64,25 @@
     "img": "img/tafel/2018-t2-5.jpg"
    },
    "6": {
-    "q": "Huidige leden van welke band? Mathieu Terryn, Simon Nuytten, Oliver Symons, Tom Goovaerts, Robbe Vekeman"
+    "q": "Huidige leden van welke band? Mathieu Terryn, Simon Nuytten, Oliver Symons, Tom Goovaerts, Robbe Vekeman",
+    "nr": 7
    },
    "7": {
     "q": "Welke artiest (uit setlist 2017)?",
-    "img": "img/tafel/2018-t2-7.jpg"
+    "img": "img/tafel/2018-t2-7.jpg",
+    "nr": 8
    },
    "8": {
-    "q": "Welk land? Thin Lizzy, The Cranberries, The Script, Them, Therapy?"
+    "q": "Welk land? Thin Lizzy, The Cranberries, The Script, Them, Therapy?",
+    "nr": 9
    },
    "9": {
-    "q": "Titel van dit nummer?"
+    "q": "Titel van dit nummer?",
+    "nr": 10
    },
    "10": {
-    "q": "Echte naam van welke artiest? Sabrina Tack"
+    "q": "Echte naam van welke artiest? Sabrina Tack",
+    "nr": 11
    }
   }
  },

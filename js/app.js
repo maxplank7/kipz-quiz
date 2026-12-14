@@ -64,7 +64,7 @@ async function loadSongs() {
   S.songs.forEach(s => {
     if (!/tafel/i.test(s.round)) return;
     s.tafel = true; s.qn = (qnr[s.year + '|' + s.round] = (qnr[s.year + '|' + s.round] || 0) + 1);
-    const t = TQ[s.year]?.[s.round]?.[s.qn]; if (t) { s.q = t.q; s.img = t.img; }
+    const t = TQ[s.year]?.[s.round]?.[s.qn]; if (t) { s.q = t.q; s.img = t.img; if (t.nr) s.qn = t.nr; }
   });
   // een ronde waar elk nummer 0/0 heeft, is nog niet geteld (bv. 2026): geen data, geen krakers
   const byRound = {};
@@ -86,6 +86,7 @@ const ICONS = {
   search: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
   play: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z',
   headphones: 'M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z',
+  tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
   close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
 };
 const svg = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -849,20 +850,29 @@ async function viewNummers(tab) {
   const LV = ['weggever', 'makkelijk', 'gemiddeld', 'moeilijk', 'kraker'];
   const years = [...new Set(all.map(s => s.year))].sort((a, b) => b - a);
   const SORTS = { nieuw: 'nieuwste eerst', oud: 'oudste eerst', hoog: '% hoog naar laag', laag: '% laag naar hoog', artiest: 'artiest A–Z' };
-  let lvl = '', top = 'moeilijk';
+  let lvl = '', fy = '', fr = '', top = 'moeilijk';
   app.innerHTML = `<h1>Nummers</h1>
     <div class="tabs" id="tabs" role="tablist"><button data-t="zoeken" role="tab">Zoeken</button><button data-t="top" role="tab">Top 20</button></div>
     <div id="pane-zoeken">
       <p class="muted">Alle ${all.length} vragen uit ${years.length} edities. Zoek op artiest, titel of ronde, bijvoorbeeld om te checken of iets al gevraagd is.</p>
-      ${searchBar('q', 'Zoek artiest, titel of ronde')}
-      <div class="chips">
-        <select class="chip" id="fy" aria-label="Jaar"><option value="">alle jaren</option>${years.map(y => `<option>${y}</option>`).join('')}</select>
-        <select class="chip" id="fr" aria-label="Ronde" hidden></select>
-        <select class="chip" id="fs" aria-label="Sorteren">${Object.entries(SORTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
-      </div>
-      <div class="chips" id="lvl">${LV.map(l => `<button class="chip" data-l="${l}">${l}</button>`).join('')}</div>
+      <div class="searchrow">${searchBar('q', 'Zoek artiest, titel of ronde')}
+        <button class="fbtn" id="fbtn" aria-label="Filters" aria-haspopup="dialog">${svg('tune')}<span class="badge" id="fbadge" hidden></span></button></div>
+      <div class="chips" id="act"></div>
       <div id="arts"></div>
-      <p class="small muted" id="cnt"></p><div id="res"></div>
+      <div class="cntrow"><span class="small muted" id="cnt"></span>
+        <select class="chip" id="fs" aria-label="Sorteren">${Object.entries(SORTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+      <div id="res"></div>
+      <dialog class="sheet" id="fsheet" aria-label="Filters"><div class="handle"></div><div class="in">
+        <h2 style="margin:0 0 8px">Filters</h2>
+        <h3 class="fh">Niveau</h3>
+        <div class="lvbar" id="lvbar"></div>
+        <div class="chips wrap" id="lvl"></div>
+        <h3 class="fh">Jaar</h3>
+        <div class="chips wrap" id="fyc"></div>
+        <div id="frw" hidden><h3 class="fh">Ronde</h3><div class="chips wrap" id="frc"></div></div>
+        <div class="row factions">
+          <button class="btn ghost small" id="freset">Wis filters</button><button class="btn small" id="fdone">Toon resultaten</button></div>
+      </div></dialog>
     </div>
     <div id="pane-top" hidden>
       <div class="chips" id="topc">
@@ -874,10 +884,29 @@ async function viewNummers(tab) {
     </div>`;
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const arts = artistIndex(all);
+  const roundsOf = y => [...new Set(all.filter(s => String(s.year) === y).map(s => s.round))];
+  const chip = (on, attr, label) => `<button class="chip${on ? ' on' : ''}" ${attr}>${esc(label)}</button>`;
+  // filterblad en actieve filters tekenen; de niveaubalk telt met de andere filters mee
+  const drawFilters = (base, n) => {
+    const cnt = LV.map(l => [l, base.filter(s => s.label === l).length]);
+    $('#lvbar').innerHTML = cnt.map(([l, c]) => `<button class="seg ${l}${lvl === l ? ' on' : ''}${lvl && lvl !== l ? ' off' : ''}" data-l="${l}" style="flex:${Math.max(c, 1) + 40}" aria-label="${c} ${l}" aria-pressed="${lvl === l}">${c}</button>`).join('');
+    $('#lvl').innerHTML = cnt.map(([l, c]) => chip(lvl === l, `data-l="${l}"`, `${l} · ${c}`)).join('');
+    $('#fyc').innerHTML = chip(!fy, 'data-y=""', 'alle jaren') + years.map(y => chip(fy === String(y), `data-y="${y}"`, y)).join('');
+    const rs = fy ? roundsOf(fy) : [];
+    $('#frw').hidden = !fy;
+    $('#frc').innerHTML = rs.length ? chip(!fr, 'data-r=""', 'alle rondes') + rs.map((r, i) => chip(fr === r, `data-r="${i + 1}"`, r)).join('') : '';
+    const act = [fy && ['fy', fy], fr && ['fr', fr], lvl && ['lvl', lvl]].filter(Boolean);
+    $('#act').innerHTML = act.map(([k, v]) => `<button class="chip on x" data-x="${k}" aria-label="Filter ${esc(v)} wissen">${esc(v)}${svg('close')}</button>`).join('');
+    $('#act').hidden = !act.length;
+    $('#fbadge').hidden = !act.length; $('#fbadge').textContent = act.length;
+    $('#fbtn').classList.toggle('on', !!act.length);
+    $('#fdone').textContent = `Toon ${n} ${n === 1 ? 'vraag' : 'vragen'}`;
+  };
   const run = () => {
-    const q = norm($('#q').value.trim()), fy = $('#fy').value, fr = $('#fr').value, fs = $('#fs').value;
-    let r = all.filter(s => (!lvl || s.label === lvl) && (!fy || String(s.year) === fy) && (!fr || s.round === fr)
+    const q = norm($('#q').value.trim()), fs = $('#fs').value;
+    const base = all.filter(s => (!fy || String(s.year) === fy) && (!fr || s.round === fr)
       && (!q || norm(`${s.artist} ${s.title} ${s.round} ${s.sub}`).includes(q)));
+    const r = base.filter(s => !lvl || s.label === lvl);
     const P = s => songPct(s, teamsOf(s)) ?? -1;
     const cmp = { nieuw: (a, b) => b.year - a.year, oud: (a, b) => a.year - b.year, hoog: (a, b) => P(b) - P(a), laag: (a, b) => (P(a) < 0) - (P(b) < 0) || P(a) - P(b),
       artiest: (a, b) => (!a.artist) - (!b.artist) || a.artist.localeCompare(b.artist, 'nl') }[fs];
@@ -885,19 +914,26 @@ async function viewNummers(tab) {
     // artiesten die passen bij de zoekterm
     const hits = q.length > 1 ? arts.filter(a => norm(a.name).includes(q)).sort((a, b) => b.songs.length - a.songs.length).slice(0, 8) : [];
     $('#arts').innerHTML = hits.length ? `<div class="chips">${hits.map(a => `<a class="chip" href="#/artiest/${encodeURIComponent(a.key)}">${esc(a.name)} · ${a.songs.length}</a>`).join('')}</div>` : '';
-    $('#cnt').textContent = `${r.length} resultaten${r.length > 300 ? ' (eerste 300 getoond)' : ''}`;
+    $('#cnt').textContent = `${r.length} ${r.length === 1 ? 'vraag' : 'vragen'}${r.length > 300 ? ' · eerste 300' : ''}`;
+    drawFilters(base, r.length);
     SONGREG.length = 0;
     $('#res').innerHTML = songTable(r.slice(0, 300), null, !fy);
   };
-  $('#fy').onchange = () => {
-    const fy = $('#fy').value, rs = [...new Set(all.filter(s => String(s.year) === fy).map(s => s.round))];
-    $('#fr').hidden = !fy;
-    $('#fr').innerHTML = `<option value="">alle rondes</option>${rs.map(r => `<option>${esc(r)}</option>`).join('')}`;
+  const fsheet = $('#fsheet');
+  $('#fbtn').onclick = () => fsheet.showModal();
+  fsheet.onclick = ev => {
+    if (ev.target === fsheet || ev.target.closest('#fdone')) return fsheet.close();
+    const b = ev.target.closest('[data-l],[data-y],[data-r],#freset');
+    if (!b) return;
+    if (b.id === 'freset') { lvl = fy = fr = ''; }
+    else if (b.dataset.l) lvl = lvl === b.dataset.l ? '' : b.dataset.l;
+    else if (b.dataset.y != null) { fy = b.dataset.y; fr = ''; }
+    else if (b.dataset.r != null) fr = b.dataset.r ? roundsOf(fy)[b.dataset.r - 1] : '';
     run();
   };
-  $('#fr').onchange = run; $('#fs').onchange = run;
-  $('#lvl').onclick = ev => { const l = ev.target.closest('.chip')?.dataset.l; if (!l) return; lvl = lvl === l ? '' : l;
-    document.querySelectorAll('#lvl .chip').forEach(c => c.classList.toggle('on', c.dataset.l === lvl)); run(); };
+  $('#act').onclick = ev => { const k = ev.target.closest('[data-x]')?.dataset.x; if (!k) return;
+    if (k === 'fy') fy = fr = ''; else if (k === 'fr') fr = ''; else lvl = ''; run(); };
+  $('#fs').onchange = run;
   wireSearch('q', run);
   const showTop = () => {
     document.querySelectorAll('#topc .chip').forEach(c => c.classList.toggle('on', c.dataset.v === top));

@@ -242,3 +242,22 @@ td.me{background:var(--highlight);color:var(--green);font-weight:800}
 .h1in:hover,.h1in:focus{border-color:var(--line)}
 h3 input{font:inherit;font-weight:800;color:var(--green)}
 label.small input,label.small select{width:100%;margin-top:.2rem}
+/* Nummers: zoekbalk met filterknop, filterblad met niveaubalk */
+.searchrow{display:flex;align-items:center;gap:8px}
+.searchrow .search{flex:1;min-width:0}
+.fbtn{position:relative;flex:none;width:56px;height:56px;border:0;border-radius:var(--shape-xl);background:var(--surface-container-high);color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.fbtn.on{background:var(--secondary-container);color:var(--on-secondary-container)}
+.fbtn .badge{position:absolute;top:6px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.fbtn .badge[hidden],#act[hidden]{display:none}
+.chip.x::before{content:none}
+.chip.x{padding-right:8px}.chip.x .ic{width:18px;height:18px}
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.cntrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px}
+.fh{margin:16px 0 8px;font-size:14px;color:var(--on-surface-variant)}
+.lvbar{display:flex;gap:2px;height:36px;border-radius:12px;overflow:hidden;margin-bottom:4px}
+.lvbar .seg{border:0;min-width:0;padding:0 2px;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .15s}
+.lvbar .seg.weggever{background:#2e7d52}.lvbar .seg.makkelijk{background:#3c7a64}.lvbar .seg.gemiddeld{background:#8a7420}.lvbar .seg.moeilijk{background:#a24a2e}.lvbar .seg.kraker{background:var(--accent-ink)}
+.lvbar .seg.off{opacity:.35}
+.lvbar .seg.on{box-shadow:inset 0 0 0 3px var(--on-surface)}
+#fsheet .factions{position:sticky;bottom:0;justify-content:space-between;margin:16px -24px calc(-24px - var(--safe-b));padding:12px 24px calc(16px + var(--safe-b));background:var(--surface-container-low);border-top:1px solid var(--outline-variant)}
+@media (min-width:600px){ #fsheet .factions{margin-bottom:-24px;padding-bottom:16px} }
