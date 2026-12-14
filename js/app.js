@@ -55,6 +55,9 @@ async function loadSongs() {
   const snap = await getDocs(collection(db, 'archive'));
   S.songs = [];
   snap.docs.forEach(d => { const { year, songs = [] } = d.data(); songs.forEach(s => S.songs.push({ ...s, year })); });
+  // Spotify-track per nummer (tools/spotify_ids.py), sleutel "<jaar>|<ronde>|<artiest>|<titel>"
+  const SP = await fetch('data/spotify.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  S.songs.forEach(s => { const id = !/tafel/i.test(s.round) && SP[[s.year, s.round, s.artist, s.title].join('|')]; if (id) s.spotify = id; });
   // tafelrondes 2026: artiest staat in de titel ("David Bowie – \"Heroes\"")
   S.songs.forEach(s => { const m = !s.artist && String(s.title || '').match(/^(.+?)\s+[–-]\s+(.+)$/);
     if (m) { s.artist = m[1].trim(); s.title = m[2].trim().replace(/^"(.*)"$/, '$1'); } });
@@ -833,7 +836,8 @@ async function viewAllePloegen() {
 const artistKey = a => key(a).replace(/^the /, '');
 const listenUrl = {
   yt: s => 'https://www.youtube.com/results?search_query=' + encodeURIComponent([s.artist, s.title].filter(Boolean).join(' ')),
-  sp: s => 'https://open.spotify.com/search/' + encodeURIComponent([s.artist, s.title].filter(Boolean).join(' '))
+  sp: s => 'https://open.spotify.com/search/' + encodeURIComponent([s.artist, s.title].filter(Boolean).join(' ')),
+  track: s => 'https://open.spotify.com/track/' + encodeURIComponent(s.spotify)
 };
 const teamsOf = s => S.editions?.find(e => String(e.year) === String(s.year))?.teams;
 const SONGREG = [];
@@ -849,7 +853,9 @@ function songTable(songs, teams, withYear, opts = {}) {
   if (!songs.length) return '<p class="muted">Geen nummers gevonden.</p>';
   const ids = songs.map(s => SONGREG.push({ ...s, teams: tOf(s) }) - 1);
   const artistCell = s => s.tafel ? `<span class="pill">tafelronde</span>${s.q ? ` <span class="small muted">${esc(s.q)}</span>` : ''}` : s.artist ? `<a href="#/artiest/${encodeURIComponent(artistKey(s.artist))}">${esc(s.artist)}</a>` : '';
-  const listen = s => `<a class="icbtn" href="${listenUrl.yt(s)}" target="_blank" rel="noopener" title="Zoek op YouTube" aria-label="Zoek op YouTube">${svg('play')}</a><a class="icbtn" href="${listenUrl.sp(s)}" target="_blank" rel="noopener" title="Zoek op Spotify" aria-label="Zoek op Spotify">${svg('headphones')}</a>`;
+  const listen = s => `<a class="icbtn" href="${listenUrl.yt(s)}" target="_blank" rel="noopener" title="Zoek op YouTube" aria-label="Zoek op YouTube">${svg('play')}</a>${s.spotify
+    ? `<a class="icbtn" href="${listenUrl.track(s)}" target="_blank" rel="noopener" title="Open op Spotify" aria-label="Open op Spotify">${svg('headphones')}</a>`
+    : `<a class="icbtn" href="${listenUrl.sp(s)}" target="_blank" rel="noopener" title="Zoek op Spotify" aria-label="Zoek op Spotify">${svg('headphones')}</a>`}`;
   return both(`<div class="tablewrap"><table><thead><tr>${opts.rank ? '<th class="num">#</th>' : ''}${withYear ? '<th>Jaar</th>' : ''}<th>Ronde</th><th>Uitvoerder</th><th>Titel</th>
     <th class="num">Artiest juist</th><th class="num">Titel juist</th><th class="num">%</th><th>Niveau</th><th>Luisteren</th></tr></thead>
     <tbody>${songs.map((s, i) => `<tr class="click" data-song="${ids[i]}">${opts.rank ? `<td class="num">${i + 1}</td>` : ''}${withYear ? `<td><a href="#/editie/${s.year}">${s.year}</a></td>` : ''}<td class="small">${esc(s.round)}${s.sub ? ' · <span class="muted">' + esc(s.sub) + '</span>' : ''}</td>
@@ -868,7 +874,16 @@ function openSong(s) {
   let d = $('#sheet');
   if (!d) {
     d = document.createElement('dialog'); d.id = 'sheet'; d.className = 'sheet'; document.body.append(d);
-    d.addEventListener('click', ev => { if (ev.target === d || ev.target.closest('a,[data-close]')) d.close(); });
+    d.addEventListener('click', ev => {
+      const pl = ev.target.closest('[data-play]');
+      if (pl) {  // officiele Spotify-speler, pas na een tik (geen cookies van Spotify zonder eigen keuze)
+        const w = pl.closest('[data-spot]');
+        w.innerHTML = `<iframe class="spframe" title="Spotify-speler" src="https://open.spotify.com/embed/track/${encodeURIComponent(w.dataset.spot)}" height="152" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>`;
+        return;
+      }
+      if (ev.target === d || ev.target.closest('a,[data-close]')) d.close();
+    });
+    d.addEventListener('close', () => { d.innerHTML = ''; });  // speler stopt bij sluiten
   }
   const p = songPct(s, s.teams);
   if (s.tafel) {
@@ -896,9 +911,13 @@ function openSong(s) {
       ${s.okT != null ? `<div class="stat"><b>${s.okT}${s.teams ? '/' + s.teams : ''}</b>titel juist</div>` : ''}
       ${p != null ? `<div class="stat"><b>${p}%</b>${esc(s.label || 'juist')}</div>` : ''}
     </div>
+    ${s.spotify ? `<div class="spot" data-spot="${esc(s.spotify)}">
+      <button class="btn" data-play>${svg('play')}Speel via Spotify</button>
+      <p class="small muted">Zonder Spotify-account hoor je meestal een fragment van 30 seconden, met Premium het volledige nummer. De speler (en cookies van Spotify) laden pas na een tik.</p>
+    </div>` : ''}
     <div class="row" style="margin-bottom:8px">
-      <a class="btn" href="${listenUrl.yt(s)}" target="_blank" rel="noopener">${svg('play')}YouTube</a>
-      <a class="btn ghost" href="${listenUrl.sp(s)}" target="_blank" rel="noopener">${svg('headphones')}Spotify</a>
+      <a class="btn${s.spotify ? ' ghost' : ''}" href="${listenUrl.yt(s)}" target="_blank" rel="noopener">${svg('play')}YouTube</a>
+      ${s.spotify ? '' : `<a class="btn ghost" href="${listenUrl.sp(s)}" target="_blank" rel="noopener">${svg('headphones')}Spotify</a>`}
     </div>
     ${s.artist ? `<p style="margin:16px 0 0"><a href="#/artiest/${encodeURIComponent(artistKey(s.artist))}">Alle vragen over ${esc(s.artist)}</a></p>` : ''}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost small" data-close>Sluiten</button></div></div>`;
