@@ -19,7 +19,7 @@ nav{display:flex;gap:.2rem;flex-wrap:wrap;flex:1}
 nav a{color:var(--ink);text-decoration:none;padding:.35rem .7rem;border-radius:99px;font-weight:600}
 nav a.active{background:var(--yellow);color:var(--green)}
 .user{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:.3rem .8rem;font:inherit;font-size:.85rem;cursor:pointer}
-main{max-width:1100px;margin:0 auto;padding:1.2rem 1rem 4rem}
+main{max-width:1440px;margin:0 auto;padding:1.2rem 1rem 4rem}
 .grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:1rem 1.1rem}
 a.card{display:block;text-decoration:none;color:inherit;transition:transform .12s,border-color .12s}
@@ -60,3 +60,17 @@ td a{color:var(--ink)}
 .tabs button.on{background:var(--yellow);color:var(--green);font-weight:800}
 .medal{font-weight:800;color:var(--yellow)}
 @media (max-width:600px){h1{font-size:1.6rem} body{font-size:16px} .top{gap:.4rem}}
+
+/* matrix-editor */
+table.ed td{padding:.2rem .3rem}
+table.ed input{padding:.3rem .4rem;border-radius:7px;min-width:11em;width:100%}
+table.ed input[type=number]{min-width:0}
+table.ed input[placeholder=url]{min-width:5em}
+table.ed input[type=checkbox]{min-width:0;width:auto}
+table.ed select.sc{padding:.25rem;min-width:3.2em}
+select.mine,th.me{outline:2px solid var(--yellow)}
+td.me{color:var(--yellow);font-weight:800}
+.h1in{font:inherit;font-size:1.8rem;font-weight:800;color:var(--yellow);background:transparent;border:1px dashed transparent;padding:.1rem .3rem;flex:1;min-width:240px}
+.h1in:hover,.h1in:focus{border-color:var(--line)}
+h3 input{font:inherit;font-weight:800;color:var(--yellow)}
+label.small input,label.small select{width:100%;margin-top:.2rem}

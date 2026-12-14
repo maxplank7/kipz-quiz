@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  doc, getDoc, getDocs, setDoc, deleteDoc, collection, writeBatch, onSnapshot, serverTimestamp }
+  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, writeBatch, onSnapshot, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -26,4 +26,4 @@ export const ADMINS = ['maxim.verplanken@gmail.com', 'maxim@juntos-juntos.com'];
 
 export const login = () => signInWithPopup(auth, new GoogleAuthProvider());
 export const logout = () => signOut(auth);
-export { onAuthStateChanged, doc, getDoc, getDocs, setDoc, deleteDoc, collection, writeBatch, onSnapshot, serverTimestamp };
+export { onAuthStateChanged, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, writeBatch, onSnapshot, serverTimestamp };

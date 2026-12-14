@@ -1,5 +1,6 @@
 import { auth, db, ADMINS, login, logout, onAuthStateChanged, doc, getDoc, getDocs, setDoc, deleteDoc,
   collection, writeBatch, onSnapshot, serverTimestamp } from './firebase.js';
+import { initMatrix, viewMatrix, viewRonde, importMatrix2026, saveConfig, DEFAULT_CFG } from './matrix.js';
 
 /* ---------- helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -40,9 +41,13 @@ onAuthStateChanged(auth, async user => {
   S.user = user; S.role = null; S.editions = null; S.songs = null;
   if (!user) return renderLogin();
   const mail = (user.email || '').toLowerCase();
-  if (ADMINS.includes(mail)) S.role = 'admin';
+  S.scorer = null; S.scorerName = '';
+  if (ADMINS.includes(mail)) { S.role = 'admin'; S.scorer = 'maxim'; S.scorerName = 'Maxim'; }
   else {
-    try { const m = await getDoc(doc(db, 'members', mail)); if (m.exists()) S.role = 'lid'; } catch (e) { /* geen toegang */ }
+    try {
+      const m = await getDoc(doc(db, 'members', mail));
+      if (m.exists()) { S.role = 'lid'; S.scorerName = m.data().name || mail.split('@')[0]; S.scorer = key(S.scorerName).split(' ')[0]; }
+    } catch (e) { /* geen toegang */ }
   }
   if (!S.role) return renderNoAccess(mail);
   $('#nav').hidden = false; $('#userBtn').hidden = false;
@@ -68,7 +73,9 @@ function renderNoAccess(mail) {
 }
 
 /* ---------- router ---------- */
+initMatrix({ S, app, esc, toast, $, loadEditions, loadSongs, isAdmin, addUnsub: f => unsub.push(f) });
 const routes = {
+  matrix: viewMatrix, ronde: viewRonde,
   '': viewHome, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
   nummers: viewNummers, ploegen: viewPloegen, beheer: viewBeheer
 };
@@ -76,7 +83,7 @@ async function route() {
   if (!S.role) return;
   cleanup();
   const [name, ...args] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + (name || '')));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + ({ ronde: 'matrix', editie: 'archief', ploeg: 'archief' }[name] || name || '')));
   const fn = routes[name] || viewHome;
   app.innerHTML = '<p class="muted center">Laden…</p>';
   try { await fn(...args); } catch (e) { console.error(e); app.innerHTML = `<div class="card"><h2>Er ging iets mis</h2><p class="muted">${esc(e.message)}</p></div>`; }
@@ -298,6 +305,17 @@ async function viewBeheer() {
       <div class="card"><h2>Archief</h2><p class="small muted">Importeert edities 2017–2026, rankings 2022–2026 en alle nummers met hoeveel ploegen het juist hadden. Veilig om opnieuw te draaien: overschrijft het archief.</p>
         <p>Nu: <b>${eds.filter(e => e.status === 'archief').length}</b> edities in het archief.</p>
         <button class="btn small" id="imp">Archief importeren</button></div>
+      <div class="card"><h2>Matrix</h2><p class="small muted">Importeert de 11 rondes van 2026 (nummers, jaartallen, scores per lid) uit het matrixbestand. Het Google-bestand zelf blijft ongewijzigd.</p>
+        <button class="btn small" id="impM">Matrix 2026 importeren</button>
+        ${act ? `<h3 style="margin-top:1rem">Instellingen ${act.year}</h3>
+        <label class="small">Leden die scoren (naam, komma's)<br><input id="cS" style="width:100%" value="${esc((act.matrixConfig || DEFAULT_CFG).scorers.map(x => x.n).join(', '))}"></label>
+        <div class="row small" style="margin-top:.4rem">Weggever ≤ <input id="cW" type="number" step="0.1" style="width:5em" value="${(act.matrixConfig || DEFAULT_CFG).weggever}">
+          Kraker ≥ <input id="cK" type="number" step="0.1" style="width:5em" value="${(act.matrixConfig || DEFAULT_CFG).kraker}"></div>
+        <div class="row small" style="margin-top:.4rem">Doel per ronde: <input id="cGw" type="number" style="width:3.5em" value="${(act.matrixConfig || DEFAULT_CFG).goal.w}">W
+          <input id="cGm" type="number" style="width:3.5em" value="${(act.matrixConfig || DEFAULT_CFG).goal.m}">M <input id="cGk" type="number" style="width:3.5em" value="${(act.matrixConfig || DEFAULT_CFG).goal.k}">K
+          van <input id="cN" type="number" style="width:3.5em" value="${(act.matrixConfig || DEFAULT_CFG).perRound}"></div>
+        <label class="small">Decennia-doel in % (50s…20s)<br><input id="cD" style="width:100%" value="${Object.values((act.matrixConfig || DEFAULT_CFG).decades).join(', ')}"></label>
+        <button class="btn small" id="cSave" style="margin-top:.5rem">Instellingen bewaren</button>` : ''}</div>
       <div class="card"><h2>Back-up</h2><p class="small muted">Download alles als json, voor de Drive-map van het jaar.</p>
         <button class="btn small ghost" id="exp">Exporteren</button></div>
     </div>`;
@@ -322,6 +340,20 @@ async function viewBeheer() {
     catch (e) { console.error(e); toast('Import mislukt: ' + e.message); ev.target.disabled = false; ev.target.textContent = 'Archief importeren'; }
   };
   $('#exp').onclick = exportAll;
+  $('#impM').onclick = async ev => {
+    ev.target.disabled = true;
+    try { toast(`Matrix 2026: ${await importMatrix2026()} rondes geïmporteerd`); S.editions = null; } catch (e) { toast('Import mislukt: ' + e.message); }
+    ev.target.disabled = false;
+  };
+  if ($('#cSave')) $('#cSave').onclick = async () => {
+    const names = $('#cS').value.split(',').map(x => x.trim()).filter(Boolean);
+    const decs = $('#cD').value.split(',').map(x => parseFloat(x.trim()) || 0);
+    const years = Object.keys(DEFAULT_CFG.decades);
+    const cfg = { scorers: names.map(n => ({ k: key(n).split(' ')[0], n })), weggever: +$('#cW').value, kraker: +$('#cK').value,
+      goal: { w: +$('#cGw').value, m: +$('#cGm').value, k: +$('#cGk').value }, perRound: +$('#cN').value,
+      decades: Object.fromEntries(years.map((y, i) => [y, decs[i] ?? 0])) };
+    await saveConfig(act.year, cfg); S.editions = null; toast('Instellingen bewaard');
+  };
 }
 
 async function importArchive() {

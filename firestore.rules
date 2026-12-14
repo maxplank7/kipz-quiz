@@ -24,6 +24,10 @@ service cloud.firestore {
         allow read: if isMember();
         allow write: if isAdmin();
       }
+      // Matrix: alle leden werken samen in de rondes
+      match /matrix/{round} {
+        allow read, write: if isMember();
+      }
     }
     // Archief: nummers per editie
     match /archive/{doc} {
