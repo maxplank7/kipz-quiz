@@ -42,7 +42,7 @@ p{margin:0 0 12px}
 #nav[hidden]{display:none}
 #nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--on-surface-variant);text-decoration:none;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.03em;min-width:48px}
 #nav a[hidden]{display:none}
-#nav a .pill-ic{display:flex;align-items:center;justify-content:center;width:64px;height:32px;border-radius:16px;transition:background .2s}
+#nav a .pill-ic{display:flex;align-items:center;justify-content:center;width:64px;max-width:calc(100% - 4px);height:32px;border-radius:16px;transition:background .2s}
 #nav a:hover .pill-ic{background:var(--surface-container-high)}
 #nav a.active{color:var(--on-surface)}
 #nav a.active .pill-ic{background:var(--secondary-container);color:var(--on-secondary-container)}
@@ -261,3 +261,11 @@ label.small input,label.small select{width:100%;margin-top:.2rem}
 .lvbar .seg.on{box-shadow:inset 0 0 0 3px var(--on-surface)}
 #fsheet .factions{position:sticky;bottom:0;justify-content:space-between;margin:16px -24px calc(-24px - var(--safe-b));padding:12px 24px calc(16px + var(--safe-b));background:var(--surface-container-low);border-top:1px solid var(--outline-variant)}
 @media (min-width:600px){ #fsheet .factions{margin-bottom:-24px;padding-bottom:16px} }
+
+/* quiz */
+.qopts{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:600px){.qopts{grid-template-columns:1fr 1fr}}
+.chip.qopt{height:auto;min-height:48px;padding:8px 16px;justify-content:flex-start;text-align:left;white-space:normal;line-height:20px}
+.qfrag{position:relative;margin:0 0 12px;min-height:48px}
+.qfrag .spframe{display:block;width:100%;border:0;border-radius:12px}
+.qmask{position:absolute;left:0;top:0;bottom:0;right:72px;display:flex;align-items:center;padding:0 16px;background:var(--surface-container-high);border-radius:12px 0 0 12px;font-weight:600;color:var(--on-surface-variant)}

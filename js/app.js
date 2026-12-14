@@ -87,6 +87,7 @@ const ICONS = {
   play: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z',
   headphones: 'M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z',
   tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  quiz: 'M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-5.99 13c-.59 0-1.05-.47-1.05-1.05 0-.59.47-1.04 1.05-1.04.59 0 1.04.45 1.04 1.04-.01.58-.45 1.05-1.04 1.05zm2.5-6.17c-.63.93-1.23 1.21-1.56 1.81-.13.24-.18.4-.18 1.18h-1.52c0-.41-.07-1.08.26-1.65.41-.73 1.18-1.16 1.63-1.8.48-.68.21-1.94-1.14-1.94-.88 0-1.32.67-1.5 1.23l-1.37-.57C11.51 5.96 12.52 5 13.99 5c1.23 0 2.08.56 2.51 1.26.37.61.58 1.73.01 2.57z',
   close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
 };
 const svg = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -142,7 +143,7 @@ initMatrix({ S, app, esc, toast, $, loadEditions, loadSongs, isAdmin, addUnsub: 
 const routes = {
   ...(MATRIX_ON ? { matrix: viewMatrix, ronde: viewRonde } : {}),
   '': viewHome, login: viewLogin, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
-  nummers: viewNummers, artiest: viewArtiest, ploegen: viewAllePloegen, beheer: viewBeheer,
+  nummers: viewNummers, artiest: viewArtiest, quiz: viewQuiz, ploegen: viewAllePloegen, beheer: viewBeheer,
   ...(NEXT_ON ? { inschrijvingen: viewPloegen } : {})
 };
 async function route() {
@@ -342,33 +343,124 @@ function weetjes(eds, songs, teams) {
   return F;
 }
 
-/* ---------- test jezelf ---------- */
-const QUIZ = { ok: 0, n: 0 };
+/* ---------- quiz (#/quiz): hoeveel %, fragment, tafelronde ---------- */
+const QUIZ = { ok: 0, n: 0, type: 'mix', year: '' };
 const BUCKETS = [[0, 25, 'minder dan 25%'], [25, 50, '25 tot 50%'], [50, 75, '50 tot 75%'], [75, 101, '75% of meer']];
-function wireQuiz(songs) {
-  const pool = songs.filter(s => !s.tafel && s.artist && s.title && songPct(s, teamsOf(s)) != null);
-  const box = $('#quiz'); if (!box || !pool.length) return;
+const QTYPES = [['mix', 'Mix'], ['pct', 'Hoeveel %'], ['frag', 'Fragment'], ['tafel', 'Tafelronde']];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+// soort tafelrondevraag, voor foute opties van hetzelfde soort
+const tafelKind = s => {
+  const q = (s.q || '').toLowerCase();
+  if (/likeme/.test(q)) return 'artiest';
+  if (/festival/.test(q)) return 'festival';
+  if (/land\?/.test(q)) return 'land';
+  if (/muziekprijs/.test(q)) return 'prijs';
+  if (/tijdloze|ultratop|welk nummer|nummer\?|openingszinnen|translate|titel/.test(q)) return 'nummer';
+  if (/album\?/.test(q)) return 'album';
+  return 'artiest';
+};
+// optietekst zonder verklapper tussen haakjes ("Hello (Adele)", "Werchter Boutique (2026)")
+const tafelOpt = s => {
+  const k = tafelKind(s); let t = k === 'nummer' && s.artist ? s.title : answer(s);
+  t = String(t || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  if (k === 'nummer') t = t.replace(/\s+[–-]\s+.+$/, '').replace(/^"(.*)"$/, '$1');
+  return t;
+};
+const EXTRA = { prijs: ['Grammy Award', 'Brit Award', 'Edison', 'MTV Europe Music Award'] };
+// 4 opties: het juiste antwoord en 3 andere uit dezelfde groep (eerst de nauwste groep)
+function options(right, groups) {
+  const seen = new Set([right.toLowerCase()]), out = [right];
+  for (const g of groups) for (const o of shuffle([...g])) {
+    if (out.length === 4) break;
+    const k = String(o || '').toLowerCase(); if (!k || seen.has(k)) continue; seen.add(k); out.push(o);
+  }
+  return shuffle(out);
+}
+const songOpt = s => `${s.artist} – ${s.title}`;
+
+async function viewQuiz() {
+  await loadEditions();
+  const songs = await loadSongs();
+  const inYear = s => !QUIZ.year || String(s.year) === QUIZ.year;
+  const all = {
+    pct: songs.filter(s => !s.tafel && s.artist && s.title && songPct(s, teamsOf(s)) != null),
+    frag: songs.filter(s => !s.tafel && s.spotify && s.artist && s.title),
+    tafel: songs.filter(s => s.tafel && (s.q || s.img) && answer(s))
+  };
+  const types = QTYPES.filter(([k]) => k === 'mix' || all[k].length);
+  if (!types.some(([k]) => k === QUIZ.type)) QUIZ.type = 'mix';
+  const years = [...new Set(songs.map(s => String(s.year)))].sort().reverse();
+  app.innerHTML = `<h1>Quiz</h1>
+    <p class="muted">Test je muziekkennis met vragen uit alle KIPZ-edities.</p>
+    <div class="chips wrap" id="qt">${types.map(([k, l]) => `<button class="chip${k === QUIZ.type ? ' on' : ''}" data-t="${k}">${l}</button>`).join('')}
+      <select class="chip" id="qy" aria-label="Jaar"><option value="">Alle jaren</option>${years.map(y => `<option${y === QUIZ.year ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
+    <div class="card" id="quiz"></div>`;
+  $('#qt').onclick = ev => { const t = ev.target.closest('[data-t]')?.dataset.t; if (t) { QUIZ.type = t; viewQuiz(); } };
+  $('#qy').onchange = ev => { QUIZ.year = ev.target.value; viewQuiz(); };
+  const box = $('#quiz');
+  const score = () => `<span class="small muted">${QUIZ.ok} van ${QUIZ.n} juist</span>`;
+
   const next = () => {
-    const s = pool[Math.floor(Math.random() * pool.length)], p = songPct(s, teamsOf(s)), tm = teamsOf(s);
-    box.innerHTML = `<h3 style="margin-top:0">🎧 Test jezelf</h3>
-      <p class="muted small" style="margin:0">Hoeveel procent van de ploegen kende dit nummer?</p>
-      <p style="font-size:20px;line-height:28px;font-weight:600;margin:8px 0 0">${esc(s.artist)} – ${esc(s.title)}</p>
-      <p class="small muted">${s.year} · ${esc(s.round)}</p>
-      <div class="chips" style="flex-wrap:wrap" id="qb">${BUCKETS.map((b, i) => `<button class="chip" data-b="${i}">${b[2]}</button>`).join('')}</div>
-      <div id="qr"></div>`;
+    const pools = (QUIZ.type === 'mix' ? ['pct', 'frag', 'tafel'] : [QUIZ.type]).map(k => [k, all[k].filter(inYear)]).filter(([, a]) => a.length);
+    if (!pools.length) { box.innerHTML = `<p class="muted" style="margin:0">Geen vragen voor deze keuze.</p>`; return; }
+    const [kind, pool] = pick(pools), s = pick(pool);
+    ({ pct: askPct, frag: askFrag, tafel: askTafel })[kind](s);
+  };
+  // gemeenschappelijk: knoppen met opties, na antwoord juist/fout tonen
+  const choose = (opts, right, after) => {
     $('#qb').onclick = ev => {
-      const i = ev.target.closest('[data-b]')?.dataset.b; if (i == null || $('#qr').innerHTML) return;
-      const right = BUCKETS.findIndex(b => p >= b[0] && p < b[1]);
-      QUIZ.n++; if (+i === right) QUIZ.ok++;
-      document.querySelectorAll('#qb .chip').forEach((c, j) => { c.disabled = true; c.classList.toggle('on', j === right); c.classList.toggle('wrong', j === +i && j !== right); });
-      $('#qr').innerHTML = `<p style="margin:8px 0">${+i === right ? '✅ Juist!' : '❌ Mis.'} <b>${p}%</b>${s.label ? ` <span class="lbl ${esc(s.label)}">${esc(s.label)}</span>` : ''}
-        <span class="small muted">· artiest ${s.okA ?? '–'}/${tm} · titel ${s.okT ?? '–'}/${tm}</span></p>
-        <div class="row"><button class="btn small" id="qn">Volgende</button>
-        <a class="btn ghost small" href="${listenUrl.yt(s)}" target="_blank" rel="noopener">${svg('play')}Luister</a>
-        <span class="small muted">${QUIZ.ok} van ${QUIZ.n} juist</span></div>`;
-      $('#qn').onclick = next;
+      const b = ev.target.closest('[data-i]'); if (!b || $('#qr').innerHTML) return;
+      const i = +b.dataset.i, ok = i === right;
+      QUIZ.n++; if (ok) QUIZ.ok++;
+      document.querySelectorAll('#qb [data-i]').forEach((c, j) => { c.disabled = true; c.classList.toggle('on', j === right); c.classList.toggle('wrong', j === i && !ok); });
+      $('#qr').innerHTML = `<p style="margin:12px 0 8px">${ok ? '✅ Juist!' : '❌ Mis.'} ${after}</p>
+        <div class="row"><button class="btn small" id="qn">Volgende</button>${score()}</div>`;
+      $('#qn').onclick = next; $('#qn').focus();
     };
   };
+  const head = (s, t) => `<p class="small muted" style="margin:0">${t} · <a href="#/editie/${s.year}">${s.year}</a> · ${roundLbl(s)}</p>`;
+  const stat = s => { const p = songPct(s, teamsOf(s)); return p == null ? '' : `<span class="small muted">${p}% van de ploegen wist het${s.label ? ` <span class="lbl ${esc(s.label)}">${esc(s.label)}</span>` : ''}</span>`; };
+  const optBtns = opts => `<div class="qopts" id="qb">${opts.map((o, i) => `<button class="chip qopt" data-i="${i}">${esc(o)}</button>`).join('')}</div><div id="qr"></div>`;
+
+  function askPct(s) {
+    const p = songPct(s, teamsOf(s)), tm = teamsOf(s);
+    box.innerHTML = `${head(s, 'Hoeveel %')}
+      <p style="margin:8px 0 0">Hoeveel procent van de ploegen kende dit nummer?</p>
+      <p style="font-size:20px;line-height:28px;font-weight:600;margin:8px 0 12px">${esc(s.artist)} – ${esc(s.title)}</p>
+      ${optBtns(BUCKETS.map(b => b[2]))}`;
+    choose(BUCKETS, BUCKETS.findIndex(b => p >= b[0] && p < b[1]),
+      `<b>${p}%</b>${s.label ? ` <span class="lbl ${esc(s.label)}">${esc(s.label)}</span>` : ''} <span class="small muted">· artiest ${s.okA ?? '–'}/${tm} · titel ${s.okT ?? '–'}/${tm}</span>`);
+  }
+
+  function askFrag(s) {
+    const same = all.frag.filter(x => x !== s);
+    const opts = options(songOpt(s), [same.filter(x => x.year === s.year && x.round === s.round).map(songOpt),
+      same.filter(x => x.year === s.year).map(songOpt), same.map(songOpt)]);
+    box.innerHTML = `${head(s, 'Fragment')}
+      <p style="margin:8px 0 12px">Welk nummer hoor je?</p>
+      <div class="qfrag" id="qf"><button class="btn" id="qplay">${svg('play')}Speel fragment</button></div>
+      ${optBtns(opts)}`;
+    $('#qplay').onclick = () => {
+      // de speler toont titel en artiest: die zone dekken we af tot er geantwoord is
+      $('#qf').innerHTML = `<iframe class="spframe" title="Spotify-fragment" src="https://open.spotify.com/embed/track/${encodeURIComponent(s.spotify)}" height="80" allow="autoplay; clipboard-write; encrypted-media" loading="lazy"></iframe><div class="qmask" id="qm">🎧 Fragment, druk rechts op afspelen</div>`;
+    };
+    choose(opts, opts.indexOf(songOpt(s)), `<b>${esc(songOpt(s))}</b> ${stat(s)}`);
+    const reveal = $('#qb').onclick; $('#qb').onclick = ev => { reveal(ev); if ($('#qr').innerHTML) $('#qm')?.remove(); };
+  }
+
+  function askTafel(s) {
+    const k = tafelKind(s), right = tafelOpt(s);
+    const same = all.tafel.filter(x => x !== s && tafelKind(x) === k);
+    const groups = [same.filter(x => x.year === s.year).map(tafelOpt), same.map(tafelOpt), EXTRA[k] || []];
+    if (k === 'artiest' || k === 'album') groups.push(all.pct.map(x => k === 'album' ? '' : x.artist));
+    const opts = options(right, groups);
+    box.innerHTML = `${head(s, 'Tafelronde')}
+      ${s.q ? `<p style="margin:8px 0 0;font-size:18px">${esc(s.q)}</p>` : ''}
+      ${s.img ? `<img class="qimg" src="${esc(s.img)}" alt="Beeld bij de vraag">` : ''}
+      <div style="height:12px"></div>${optBtns(opts)}`;
+    choose(opts, opts.indexOf(right), `<b>${esc(answer(s))}</b> ${stat(s)}`);
+  }
   next();
 }
 
@@ -417,7 +509,6 @@ async function viewHome() {
       <datalist id="teamlist">${teams.map(t => `<option value="${esc(t.name)}">`).join('')}</datalist>`}</div>` : ''}
     ${facts.length ? `<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><span class="small muted">💡 Weetje van de dag</span><button class="btn ghost small" id="wnext">Nog een</button></div>
       <p id="weetje" style="margin:8px 0 0;font-size:18px;line-height:26px"></p></div>` : ''}
-    ${songs.length ? `<div class="card" id="quiz" style="margin-bottom:12px"></div>` : ''}
     ${last ? `<h2>Laatste editie</h2><a class="card" href="#/editie/${last.year}">
       <div class="year">${last.year}</div><div class="title">${esc(last.title)}</div>
       <p>🏆 ${esc(last.winner)} · ${last.winScore}/${last.maxPoints}</p></a>`
@@ -432,7 +523,6 @@ async function viewHome() {
     const t = teams.find(x => x.name === ev.target.value || [...x.names].includes(ev.target.value));
     if (t) { MY.set(t.key); toast(`${t.name} is nu je ploeg`); viewHome(); }
   };
-  wireQuiz(songs);
 }
 
 /* ---------- hall of fame en records ---------- */
