@@ -1,0 +1,58 @@
+# KIPZ Quiz App: context voor Claude Code
+
+## Over het project
+- KIPZ is een jaarlijkse muziekquiz in Zottegem/Velzeke, georganiseerd door een team van vijf: Maxim (eigenaar, beheer), Matt, Brecht, Ruslan en Sander. Nonkel Guido doet de logistiek.
+- Edities: 2017 New KIPZ On The Block, 2018 KIPZ Don't Lie, 2019 KIPZ Me Quick, 2021 Pumped Up KIPZ, 2022 Total eKIPZ Of The Heart, 2023 Our KIPZ Are Sealed, 2024 KIPZ They Move, 2025 KIPZ With Bunz, 2026 Driving Home For KIPZmas (12/12/2026, OC Velzeke, 35 ploegen). Volgende: **2027 The Greatest KIPZ**. Geen editie in 2020.
+- Doel van deze app: alle losse tools (Google Sheets voor matrix/ranking/financien, een kassa-artifact en een score-artifact in Claude) vervangen door een live app, zonder syncs of lokale bestanden.
+
+## Werkwijze met Maxim
+- Communiceer in het **Nederlands**. Gebruik geen lange streepjes (em dash) in teksten.
+- **Plan eerst**: Maxim wil de aanpak afstemmen voor er gebouwd wordt. Stel vragen het liefst als korte keuzevragen. Bouw pas als hij "bouwen" of "go" zegt.
+- Hij werkt graag stap per stap bij handelingen in consoles (Firebase, GitHub): geef één stap tegelijk.
+
+## Stack
+- Statische HTML/CSS/JS (ES modules, geen build-stap) op **GitHub Pages**: https://maxplank7.github.io/kipz-quiz/
+- **Firebase** project `kipz-quiz` (Google Workspace org juntos-juntos.com, Spark-plan, gratis): Firestore in `europe-west1`, Auth met Google. SDK 10.12.2 via gstatic CDN, offline cache aan (`persistentLocalCache`).
+- Regels: `firestore.rules`. Deployen: `firebase deploy --only firestore:rules` (config in `firebase.json` en `.firebaserc`). Vereist eenmalig `npm i -g firebase-tools && firebase login` met een account dat toegang heeft tot het project.
+- Excel-export via SheetJS (jsdelivr CDN), dynamisch geladen.
+- Huisstijl: groen `#0b4d3c`, rood `#fd492b`, geel `#ffff8c`, font League Spartan.
+
+## Bestanden
+- `index.html`: shell en navigatie
+- `js/firebase.js`: config, auth, Firestore-exports, lijst `ADMINS`
+- `js/app.js`: router (hash-routes) en schermen Home, Archief, Editie, Ploeg, Nummers, Ploegen, Beheer
+- `js/matrix.js`: antwoordenmatrix (overzicht, ronde-editor, herhalingscheck, Excel-export, import 2026)
+- `css/app.css`
+- `data/archief.json`: archief 2017 tot 2026 (edities, rankings 2022 tot 2026 per ronde, 1635 nummers met aantal ploegen dat artiest/titel juist had). Publieke forumdata (muziekquizzen.be).
+- `data/matrix2026.json`: de 11 rondes van de matrix 2026
+- `tools/build_data.py`, `tools/build_matrix.py`: scripts waarmee die json gemaakt zijn (verwijzen naar lokale bronbestanden uit de Drive-map, niet in de repo)
+- `test/stub.js` + `test/smoke.py`: smoke test met Playwright en een in-memory nabootsing van Firestore (`python3 test/smoke.py`). Vervangt `js/firebase.js` door de stub.
+
+## Rollen en toegang
+- **beheer**: `maxim.verplanken@gmail.com` en `maxim@juntos-juntos.com` (hard in `firestore.rules` en `js/firebase.js`). Alexander (helpt op de avond zelf met financien) gebruikt Maxims account.
+- **lid**: document `members/{email-lowercase}` met `name`. Leden: Brecht, Matt (matthiasvr1@gmail.com), Ruslan, Sander. De naam bepaalt de scorekolom in de matrix (`key(name)` eerste woord: matt, brecht, ruslan, sander; beheer = maxim).
+- Leden zien en bewerken matrix, ploegen (lezen), archief. Geen financien, geen contactgegevens van deelnemers (die horen in `private/...`, enkel beheer).
+- **Publiek** (nog te bouwen): na The Greatest KIPZ komt er een publiek archief (eindstanden, Hall of Fame). Nooit e-mails of bedragen publiek.
+
+## Datamodel (Firestore)
+- `members/{email}`: `{ name, role: 'lid' }`
+- `editions/{jaar}`: `{ year, title, date, venue, teams, maxPoints, winner, winnerKey, winScore, status: 'archief'|'voorbereiding', rounds: [{id,name,max}], ranking: [{nr,name,key,total,rank,scores[],schift?}], songCount, matrixConfig }`
+- `editions/{jaar}/teams/{nr}`: ploegen van een actieve editie `{ nr, name, key, status: 'Betaald'|'Nog te betalen'|'Wachtlijst' }`
+- `editions/{jaar}/matrix/{rondeId}`: `{ nr, title, explain, type: '1x15'|'3x5', owner, knipper, tipblad, status: idee|bezig|te bevestigen|klaar, subthemes: [..], songs: { <songId>: { o, sub, artist, title, year, youtube, comment, confirmed, scores: { matt: 1..5, ... } } } }`. Songs zijn een map zodat updates per veld kunnen (`updateDoc` met `songs.<id>.scores.<lid>`) zonder elkaar te overschrijven.
+- `archive/songs_{jaar}`: `{ year, songs: [{ round, sub, artist, title, okA, okT, label }] }`
+- Ploegen worden over de jaren gekoppeld via `key` = genormaliseerde naam.
+- matrixConfig standaard: weggever bij gemiddelde <= 1.5, kraker >= 3.8, doel per ronde 5 weggevers / 7 matig / 3 krakers van 15, decennia-doel 1950s 3%, 60s 6%, 70s 15%, 80s 15%, 90s 15%, 00s 18%, 10s 18%, 20s 10%. Score per lid per nummer: 1 = weggever, 3 = ken titel of uitvoerder, 5 = nooit van gehoord.
+
+## Status
+- Dag 1 klaar: login met rollen, archief (9 edities), Hall of Fame, ploegprofielen, nummers zoeken, ploegen 2027, beheer (leden, editie, import, back-up json).
+- Dag 2 klaar: matrix. Nog te controleren door Maxim: regels met de `matrix`-regel gepubliceerd, matrix 2026 geimporteerd via Beheer.
+
+## Volgende stappen
+**Dag 3: kassa, jury, beamer** (vervangt de twee Claude-artifacts van 2026). Plan eerst met Maxim.
+- Kassa (tablet, 1 operator): bonnen komen op papier binnen en worden per bon ingetikt. Per bon: ploegnummer + aantallen van 16 producten in deze volgorde: Plat water, Bruiswater, Cola, Cola zero, Limonade, Koffie, Pils, Pils 0,0%, Ramon, Ename Blond, Toria, Witte wijn, Aperol KIPZ, KIPZ Tonic, Croque, 4 croques. Prijzen zaten in de financienfile 2026 (vraag Maxim de prijslijst; producten en prijzen moeten per editie instelbaar zijn). Lessen 2026: laatste bonnen aanklikbaar maken, controle op dubbele bon per ploeg, 2 bonnen ontbraken op het einde. Afrekenen per ploeg in de app (wijze Cash/Payconiq, bedrag = drank + 20 euro inschrijving als nog niet betaald), correcties mogelijk (negatieve bon). Kassacontrole: verwacht cash/Payconiq tegenover geteld.
+- Jury: antwoordbladen komen op papier, jury tikt per ronde een totaal per ploeg in (keypad, halve punten, auto-volgende, undo). Schiftingsvraag met tie-break op kleinste afwijking. Rondes en maxima per editie instelbaar (2026: R1 tot R11 max 30, R9 max 32, T1 en T2 max 10, totaal 352).
+- Beamer (ingelogde laptop): live ranking ("stand na ronde X"), rollende lijst, eindstand-reveal met podium. Leden van het publiek kunnen afgeleid worden door tussenstanden: Maxim wil dit op de debrief bespreken, dus maak het aan/uit te zetten.
+- Na de quiz: Sander telt per fragment hoeveel ploegen artiest/titel juist hadden; app moet dat kunnen invoeren en een forumpost genereren.
+**Dag 4**: voorraad, kosten, resultaat, export naar xlsx, bestelling volgend jaar (marge 30%).
+**Later**: draaiboek/taken, vrijwilligers, inschrijvingspagina met wachtlijst, feedbackformulier, publiek archief.
+- De oude kassa- en score-app blijven in 2027 als reserve.
