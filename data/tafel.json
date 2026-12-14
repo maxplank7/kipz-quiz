@@ -1,0 +1,29 @@
+{
+  "_uitleg": "Tafelrondevragen: per jaar en ronde de vraag (q) en eventueel een beeld (img) per vraagnummer. Bron: Tafelronde-presentaties in de KIPZ-drive.",
+  "2025": {
+    "Tafelronde 1": {
+      "1": { "q": "Openingszinnen uit welk nummer?" },
+      "2": { "q": "LikeMe seizoen 1 + Ultratop: wie ontbreekt?" },
+      "3": { "q": "Welke DJ zien we hier?" },
+      "4": { "q": "Welke band?" },
+      "5": { "q": "Welk nummer ontbreekt?" },
+      "6": { "q": "Welk Belgisch festival?" },
+      "7": { "q": "Uit welk land?" },
+      "8": { "q": "Welke band?" },
+      "9": { "q": "Google translate van?" },
+      "10": { "q": "Setlist van welke band (2025)?" }
+    },
+    "Tafelronde 2": {
+      "1": { "q": "Openingszinnen uit welk nummer?" },
+      "2": { "q": "Nummers 1 Tijdloze: wie ontbreekt?" },
+      "3": { "q": "Tijdens concert van welke band?" },
+      "4": { "q": "Welke rapper?", "img": "img/tafel/2025-t2-4.jpg" },
+      "5": { "q": "Welk nummer ontbreekt?" },
+      "6": { "q": "Welk Belgisch festival?" },
+      "7": { "q": "Uit welk land?" },
+      "8": { "q": "Welke band?" },
+      "9": { "q": "Google translate van?" },
+      "10": { "q": "Setlist van welke artiest (2025)?" }
+    }
+  }
+}

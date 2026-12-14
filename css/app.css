@@ -193,6 +193,25 @@ tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--accent),inset 0 2px 0 var(
 .chip.wrong{border-color:var(--accent);color:var(--accent-ink)}
 .chip:disabled{cursor:default;opacity:1}
 
+/* tafelronde */
+.qimg{display:block;max-width:100%;max-height:50vh;margin:12px 0 0;border-radius:var(--shape-m);border:1px solid var(--outline-variant)}
+
+/* grafieken */
+.chart{position:relative;margin:4px 0 16px;touch-action:pan-y}
+.chart svg{display:block;overflow:visible}
+.chart .grid{stroke:var(--outline-variant);stroke-width:1}
+.chart .ax{font-size:12px;fill:var(--on-surface-variant);font-family:inherit}
+.chart .endlab{font-size:12px;fill:var(--on-surface);font-family:inherit;font-weight:600}
+.chart .hair{stroke:var(--outline);stroke-width:1}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--surface-container-lowest);border:1px solid var(--outline-variant);border-radius:var(--shape-s);box-shadow:0 2px 6px rgba(0,0,0,.15);padding:8px 10px;font-size:13px;line-height:18px;max-width:240px}
+.tip .th{color:var(--on-surface-variant);margin-bottom:2px}
+.tip .tr{display:flex;align-items:baseline;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tip .tr i{flex:none;width:10px;height:10px;border-radius:5px;align-self:center}
+.tip .tr b{color:var(--on-surface)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;line-height:20px;color:var(--on-surface);margin:4px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:3px;border-radius:2px}
+
 /* niveaulabels */
 .lbl{display:inline-flex;align-items:center;height:24px;font-size:12px;padding:0 8px;border-radius:var(--shape-s);font-weight:600;color:#fff;white-space:nowrap}
 .lbl.weggever{background:#2e7d52}.lbl.makkelijk{background:#3c7a64}.lbl.gemiddeld{background:#8a7420}.lbl.moeilijk{background:#a24a2e}.lbl.kraker{background:var(--accent-ink)}

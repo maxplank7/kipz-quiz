@@ -58,6 +58,14 @@ async function loadSongs() {
   // tafelrondes 2026: artiest staat in de titel ("David Bowie – \"Heroes\"")
   S.songs.forEach(s => { const m = !s.artist && String(s.title || '').match(/^(.+?)\s+[–-]\s+(.+)$/);
     if (m) { s.artist = m[1].trim(); s.title = m[2].trim().replace(/^"(.*)"$/, '$1'); } });
+  // tafelrondes: geen fragment maar een vraag op papier; vraag en beeld uit data/tafel.json
+  const TQ = await fetch('data/tafel.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  const qnr = {};
+  S.songs.forEach(s => {
+    if (!/tafel/i.test(s.round)) return;
+    s.tafel = true; s.qn = (qnr[s.year + '|' + s.round] = (qnr[s.year + '|' + s.round] || 0) + 1);
+    const t = TQ[s.year]?.[s.round]?.[s.qn]; if (t) { s.q = t.q; s.img = t.img; }
+  });
   // een ronde waar elk nummer 0/0 heeft, is nog niet geteld (bv. 2026): geen data, geen krakers
   const byRound = {};
   S.songs.forEach(s => (byRound[s.year + '|' + s.round] ||= []).push(s));
@@ -149,6 +157,157 @@ async function route() {
 addEventListener('hashchange', route);
 
 /* ---------- views ---------- */
+/* ---------- grafieken (eigen SVG, geen bibliotheek) ----------
+   Kleuren gevalideerd met de dataviz-validator (lichte modus, wit vlak):
+   reeksen in vaste volgorde, nooit per rang herverdeeld. */
+const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac'];
+const C_GREEN = '#008a5a', C_ORANGE = '#f47230';
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent?.append(n); return n; };
+const niceTicks = (lo, hi, n = 4) => {
+  const step0 = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(step0 || 1));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0) || mag * 10;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6)); return { ticks: out, step };
+};
+
+// lijngrafiek: { xs, series:[{name,color,values,dash}], yMin, yMax, yFmt, tip(i) -> [[waarde, naam, kleur]], endLabels, height }
+function mountLine(host, o) {
+  const draw = () => {
+    host.innerHTML = '';
+    const W = Math.max(280, host.clientWidth), H = o.height || 240, compact = W < 560;
+    const endW = o.endLabels && !compact ? 150 : 0;
+    const m = { l: 40, r: 12 + endW, t: 12, b: 28 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const vals = o.series.flatMap(s => s.values).filter(v => v != null);
+    let lo = o.yMin ?? Math.min(...vals), hi = o.yMax ?? Math.max(...vals);
+    const { ticks, step } = niceTicks(lo, hi);
+    lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+    if (hi === lo) hi = lo + step;
+    const x = i => m.l + (o.xs.length === 1 ? iw / 2 : i * iw / (o.xs.length - 1));
+    const y = v => m.t + (hi - v) / (hi - lo) * ih;
+    const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.label || '' }, host);
+    // raster en assen (terughoudend)
+    ticks.forEach(t => {
+      el('line', { x1: m.l, x2: m.l + iw, y1: y(t), y2: y(t), class: 'grid' }, svg);
+      el('text', { x: m.l - 6, y: y(t) + 4, 'text-anchor': 'end', class: 'ax' }, svg).textContent = (o.yFmt || String)(t);
+    });
+    const every = Math.ceil(o.xs.length / Math.max(2, Math.floor(iw / 44)));
+    o.xs.forEach((l, i) => { if (i % every === 0 || i === o.xs.length - 1)
+      el('text', { x: x(i), y: H - 8, 'text-anchor': 'middle', class: 'ax' }, svg).textContent = l; });
+    // lijnen + punten
+    o.series.forEach(s => {
+      const pts = s.values.map((v, i) => v == null ? null : [x(i), y(v)]);
+      let d = ''; pts.forEach((p, i) => { if (p) d += (d && pts[i - 1] ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); });
+      el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...(s.dash ? { 'stroke-dasharray': '6 4' } : {}) }, svg);
+      if (o.xs.length <= 16) pts.forEach(p => p && el('circle', { cx: p[0], cy: p[1], r: 4, fill: s.color, stroke: '#fff', 'stroke-width': 2 }, svg));
+    });
+    // namen aan het einde van de lijn, uit elkaar geschoven
+    if (endW) {
+      const lab = o.series.map(s => { const i = s.values.map((v, j) => v == null ? -1 : j).filter(j => j >= 0).pop(); return { s, yy: y(s.values[i]), xx: x(i) }; }).sort((a, b) => a.yy - b.yy);
+      for (let i = 1; i < lab.length; i++) lab[i].yy = Math.max(lab[i].yy, lab[i - 1].yy + 15);
+      lab.forEach(({ s, yy, xx }) => {
+        const t = el('text', { x: xx + 10, y: yy + 4, class: 'endlab' }, svg);
+        t.textContent = s.name.length > 22 ? s.name.slice(0, 21) + '…' : s.name;
+      });
+    }
+    // aanwijzer: haarlijn die op de dichtstbijzijnde x klikt, één tip met alle reeksen
+    const hair = el('line', { y1: m.t, y2: m.t + ih, class: 'hair', visibility: 'hidden' }, svg);
+    const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; host.append(tip);
+    const hit = el('rect', { x: m.l - 10, y: 0, width: iw + 20, height: H, fill: 'transparent' }, svg);
+    const move = ev => {
+      const r = svg.getBoundingClientRect(), px = ev.clientX - r.left;
+      const i = Math.max(0, Math.min(o.xs.length - 1, Math.round((px - m.l) / (iw / Math.max(1, o.xs.length - 1)))));
+      hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i)); hair.setAttribute('visibility', 'visible');
+      tip.replaceChildren();
+      const h = document.createElement('div'); h.className = 'th'; h.textContent = o.xs[i]; tip.append(h);
+      o.tip(i).forEach(([v, name, color]) => {
+        const row = document.createElement('div'); row.className = 'tr';
+        if (color) { const sw = document.createElement('i'); sw.style.background = color; row.append(sw); }
+        const b = document.createElement('b'); b.textContent = v; row.append(b, document.createTextNode(' ' + name)); tip.append(row);
+      });
+      tip.hidden = false;
+      const tw = tip.offsetWidth, left = x(i) + 12 + tw > W ? x(i) - 12 - tw : x(i) + 12;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = m.t + 'px';
+    };
+    hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
+    hit.addEventListener('pointerleave', () => { tip.hidden = true; hair.setAttribute('visibility', 'hidden'); });
+  };
+  draw();
+  let w = host.clientWidth;
+  const ro = new ResizeObserver(() => { if (Math.abs(host.clientWidth - w) > 4) { w = host.clientWidth; draw(); } });
+  ro.observe(host); unsub.push(() => ro.disconnect());
+}
+
+// staafgrafiek (één reeks): { xs, values, color, fmt, tip(i) }
+function mountBars(host, o) {
+  const draw = () => {
+    host.innerHTML = '';
+    const W = Math.max(280, host.clientWidth), H = o.height || 140, m = { l: 40, r: 12, t: 16, b: 28 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b, n = o.values.length;
+    const { ticks } = niceTicks(0, Math.max(...o.values), 3), hi = ticks[ticks.length - 1] || 1;
+    const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.label || '' }, host);
+    const y = v => m.t + (hi - v) / hi * ih;
+    ticks.forEach(t => { el('line', { x1: m.l, x2: m.l + iw, y1: y(t), y2: y(t), class: 'grid' }, svg);
+      el('text', { x: m.l - 6, y: y(t) + 4, 'text-anchor': 'end', class: 'ax' }, svg).textContent = t; });
+    const band = iw / n, bw = Math.min(40, band - 2);
+    const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; host.append(tip);
+    o.values.forEach((v, i) => {
+      const cx = m.l + band * i + band / 2, top = y(v), h = m.t + ih - top, r = Math.min(4, bw / 2, h);
+      el('path', { d: `M${cx - bw / 2} ${m.t + ih}V${top + r}Q${cx - bw / 2} ${top} ${cx - bw / 2 + r} ${top}H${cx + bw / 2 - r}Q${cx + bw / 2} ${top} ${cx + bw / 2} ${top + r}V${m.t + ih}Z`, fill: o.color }, svg);
+      if (n <= 12) el('text', { x: cx, y: H - 8, 'text-anchor': 'middle', class: 'ax' }, svg).textContent = o.xs[i];
+      const hit = el('rect', { x: cx - band / 2, y: m.t, width: band, height: ih, fill: 'transparent', tabindex: 0 }, svg);
+      const show = () => { tip.replaceChildren(); const h = document.createElement('div'); h.className = 'th'; h.textContent = o.xs[i];
+        const row = document.createElement('div'); row.className = 'tr'; const b = document.createElement('b'); b.textContent = v; row.append(b, document.createTextNode(' ' + o.unit)); tip.append(h, row);
+        tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(W - tw, cx - tw / 2)) + 'px'; tip.style.top = Math.max(0, top - 52) + 'px'; };
+      hit.addEventListener('pointerenter', show); hit.addEventListener('pointerdown', show); hit.addEventListener('focus', show);
+      hit.addEventListener('pointerleave', () => tip.hidden = true); hit.addEventListener('blur', () => tip.hidden = true);
+    });
+  };
+  draw();
+  let w = host.clientWidth;
+  const ro = new ResizeObserver(() => { if (Math.abs(host.clientWidth - w) > 4) { w = host.clientWidth; draw(); } });
+  ro.observe(host); unsub.push(() => ro.disconnect());
+}
+const legend = items => `<div class="legend">${items.map(([name, color, dash]) => `<span><i style="${dash ? `background:repeating-linear-gradient(90deg,${color} 0 6px,transparent 6px 10px)` : `background:${color}`}"></i>${esc(name)}</span>`).join('')}</div>`;
+
+// tijdlijn van alle edities (Archief)
+function mountTimeline(eds) {
+  const E = eds.filter(e => e.ranking?.length && e.maxPoints).sort((a, b) => a.year - b.year);
+  if (E.length < 2 || !$('#tl')) return;
+  const win = E.map(e => pct(e.winScore, e.maxPoints));
+  const avg = E.map(e => pct(e.ranking.reduce((a, t) => a + t.total, 0) / e.ranking.length, e.maxPoints));
+  mountLine($('#tl'), { xs: E.map(e => String(e.year)), label: 'Winnende score en gemiddelde per editie, in procent',
+    series: [{ name: 'Winnaar', color: C_GREEN, values: win }, { name: 'Gemiddelde', color: C_ORANGE, values: avg, dash: true }],
+    yMax: 100, yFmt: v => v + '%', endLabels: true, height: 220,
+    tip: i => [[fmtPct(win[i]), 'winnaar: ' + E[i].winner, C_GREEN], [fmtPct(avg[i]), 'gemiddelde', C_ORANGE]] });
+  mountBars($('#tlb'), { xs: E.map(e => String(e.year)), values: E.map(e => e.teams || e.ranking.length), color: C_GREEN, unit: 'ploegen', label: 'Aantal ploegen per editie' });
+}
+
+// verloop van de stand per ronde (Editie): punten achter de leider, top 5
+function mountProgress(e, R, rounds) {
+  const host = $('#prog'); if (!host) return;
+  const cum = R.map(t => { let c = 0; return rounds.map((_, i) => (c += (t.scores?.[i] ?? 0))); });
+  const lead = rounds.map((_, i) => Math.max(...cum.map(c => c[i])));
+  const top = R.map((t, j) => ({ t, j })).sort((a, b) => a.t.rank - b.t.rank).slice(0, 5);
+  const rankAt = (j, i) => 1 + cum.filter(c => c[i] > cum[j][i]).length;
+  const series = top.map(({ t, j }, k) => ({ name: t.name, color: SERIES[k], values: cum[j].map((v, i) => v - lead[i]) }));
+  mountLine(host, { xs: rounds.map(r => shortRound(r.name)), series, yMax: 0, label: 'Achterstand op de leider na elke ronde, top 5',
+    yFmt: v => v === 0 ? '0' : String(v), endLabels: true, height: 260,
+    tip: i => top.map(({ t, j }, k) => ({ k, v: cum[j][i] - lead[i], r: rankAt(j, i), t, c: cum[j][i] })).sort((a, b) => b.v - a.v)
+      .map(({ k, v, r, t, c }) => [v === 0 ? 'leider' : String(v), `${t.name} (${ord(r)}, ${c})`, SERIES[k]]) });
+}
+
+// ploegprofiel: % per jaar
+function mountTeamChart(rows) {
+  const host = $('#pc'); if (!host) return;
+  const pts = rows.map(({ e, t }) => ({ e, t, p: pct(t.total, e.maxPoints) })).filter(x => x.p != null)
+    .sort((a, b) => a.e.year - b.e.year || a.t.rank - b.t.rank).filter((x, i, a) => !i || a[i - 1].e.year !== x.e.year);
+  if (pts.length < 2) { host.remove(); return; }
+  mountLine(host, { xs: pts.map(x => String(x.e.year)), label: 'Score in procent per deelname',
+    series: [{ name: 'Score', color: C_GREEN, values: pts.map(x => x.p) }], yFmt: v => v + '%', height: 200,
+    tip: i => [[fmtPct(pts[i].p), `${ord(pts[i].t.rank)} van ${pts[i].e.teams ?? '?'}`, C_GREEN]] });
+}
+
 /* ---------- mijn ploeg (bewaard in deze browser) ---------- */
 const MY = {
   get() { try { const k = localStorage.getItem('kipz.mijnploeg'); return k ? canon(k) : null; } catch { return null; } },
@@ -163,7 +322,7 @@ function weetjes(eds, songs, teams) {
   const songLink = s => `<b>${esc(s.artist)}${s.artist && s.title ? ' – ' : ''}${esc(s.title)}</b>`;
   const tLink = t => `<a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a>`;
   songs.forEach(s => {
-    const p = songPct(s, teamsOf(s)); if (p == null || !s.artist) return;
+    const p = songPct(s, teamsOf(s)); if (p == null || !s.artist || s.tafel) return;
     const best = Math.max(s.okA ?? 0, s.okT ?? 0);
     if (best === 0) F.push(`In <a href="#/editie/${s.year}">${s.year}</a> herkende geen enkele ploeg ${songLink(s)} (${esc(s.round)}).`);
     else if (best === 1) F.push(`In <a href="#/editie/${s.year}">${s.year}</a> was er maar één ploeg die ${songLink(s)} wist (${esc(s.round)}).`);
@@ -186,7 +345,7 @@ function weetjes(eds, songs, teams) {
 const QUIZ = { ok: 0, n: 0 };
 const BUCKETS = [[0, 25, 'minder dan 25%'], [25, 50, '25 tot 50%'], [50, 75, '50 tot 75%'], [75, 101, '75% of meer']];
 function wireQuiz(songs) {
-  const pool = songs.filter(s => s.artist && s.title && songPct(s, teamsOf(s)) != null);
+  const pool = songs.filter(s => !s.tafel && s.artist && s.title && songPct(s, teamsOf(s)) != null);
   const box = $('#quiz'); if (!box || !pool.length) return;
   const next = () => {
     const s = pool[Math.floor(Math.random() * pool.length)], p = songPct(s, teamsOf(s)), tm = teamsOf(s);
@@ -343,6 +502,12 @@ async function viewArchief() {
       <span class="body"><span class="hl" style="display:block;font-weight:800;color:var(--primary)">${esc(e.title)}</span>
         <span class="sup" style="display:block">🏆 ${esc(e.winner)} · ${e.winScore ?? ''}${e.maxPoints ? '/' + e.maxPoints : ''}</span></span>
       <span class="trail">${e.teams || '?'}<br>ploegen</span></a>`).join('')}</div>`)}
+    <h2>Tijdlijn</h2>
+    <p class="muted small">Score van de winnaar en gemiddelde score van alle ploegen per editie, in procent van het maximum. In 2020 was er geen KIPZ.</p>
+    ${legend([['Winnaar', C_GREEN], ['Gemiddelde', C_ORANGE, true]])}
+    <div class="chart" id="tl"></div>
+    <h3>Aantal ploegen</h3>
+    <div class="chart" id="tlb"></div>
     <h2>Hall of Fame</h2>
     <p class="muted small">De beste en trouwste ploegen sinds 2017. Gekoppelde ploegen tellen als één.</p>
     <div class="chips" id="hoft">${Object.entries(HT).map(([k, l]) => `<button class="chip" data-h="${k}">${l}</button>`).join('')}</div>
@@ -353,6 +518,7 @@ async function viewArchief() {
   };
   $('#hoft').onclick = ev => { const h = ev.target.closest('[data-h]')?.dataset.h; if (h) show(h); };
   show('wins');
+  mountTimeline(eds);
 }
 
 async function viewEditie(year) {
@@ -379,7 +545,11 @@ async function viewEditie(year) {
   const tabs = {
     klassement() {
       const mine = MY.get(), cls = t => [t.rank <= 3 ? 'podium' : '', t.key === mine ? 'mine' : ''].join(' ');
-      return both(`<div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Ploeg</th><th class="num">Totaal</th><th class="num">%</th>
+      const top5 = [...R].sort((a, b) => a.rank - b.rank).slice(0, 5);
+      const prog = rounds.length > 1 ? `<h3 style="margin-top:4px">Verloop van de stand</h3>
+        <p class="muted small" style="margin-bottom:4px">Punten achter de leider na elke ronde, voor de top 5. Tik of wijs een ronde aan voor de stand.</p>
+        ${legend(top5.map((t, k) => [t.name, SERIES[k]]))}<div class="chart" id="prog"></div><h3>Eindstand</h3>` : '';
+      return prog + both(`<div class="tablewrap"><table><thead><tr><th class="num">#</th><th>Ploeg</th><th class="num">Totaal</th><th class="num">%</th>
         ${rounds.map(r => `<th class="num" title="${esc(r.name)} (max ${r.max ?? '?'})">${esc(shortRound(r.name))}</th>`).join('')}</tr></thead>
         <tbody>${R.map(t => `<tr class="${cls(t)}"><td class="num">${t.rank}</td>
           <td><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a></td>
@@ -411,7 +581,8 @@ async function viewEditie(year) {
     },
     nummers() { return songHighlights(songs, e.teams) + songTable(songs, e.teams, false); }
   };
-  const show = t => { document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); $('#tab').innerHTML = tabs[t](); };
+  const show = t => { document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); $('#tab').innerHTML = tabs[t]();
+    if (t === 'klassement') mountProgress(e, R, rounds); };
   $('#tabs').onclick = ev => ev.target.dataset.t && show(ev.target.dataset.t);
   show(R.length ? 'klassement' : 'nummers');
 }
@@ -433,8 +604,8 @@ function songHighlights(songs, teams) {
   const cnt = LV.map(l => [l, songs.filter(s => s.label === l).length]).filter(x => x[1]);
   const none = songs.length - cnt.reduce((a, x) => a + x[1], 0);
   const mini = (xs, more) => `<div class="list">${xs.map(({ s, p }) => `<button class="li two" data-song="${SONGREG.push({ ...s, teams }) - 1}">
-      <span class="body"><span class="hl" style="display:block">${esc(s.artist)}${s.artist && s.title ? ' – ' : ''}${esc(s.title)}</span>
-        <span class="sup" style="display:block">${[esc(s.round), s.okA != null ? 'artiest ' + s.okA : '', s.okT != null ? 'titel ' + s.okT : ''].filter(Boolean).join(' · ')}</span></span>
+      <span class="body"><span class="hl" style="display:block">${s.tafel ? '📝 ' : ''}${esc(answer(s))}</span>
+        <span class="sup" style="display:block">${roundLbl(s)} · ${counts(s)}</span></span>
       <span class="trail"><b>${p}%</b></span></button>`).join('')}${more ? `<div class="li"><span class="sup">en nog ${more} andere</span></div>` : ''}</div>`;
   const solo = [...withP].sort((a, b) => a.p - b.p).slice(0, 5);
   const full = withP.filter(x => x.p === 100);
@@ -474,6 +645,7 @@ async function viewPloeg(k) {
     <div class="stats"><div class="stat"><b>${rows.length}</b>deelnames</div>
       <div class="stat"><b>${rows.filter(r => r.t.rank === 1).length}</b>🏆 gewonnen</div>
       <div class="stat"><b>${rows.filter(r => r.t.rank <= 3).length}</b>podium</div></div>
+    <div class="chart" id="pc"></div>
     ${both(`<div class="tablewrap"><table><thead><tr><th>Jaar</th><th>Editie</th><th>Naam toen</th><th class="num">Plaats</th><th class="num">Punten</th><th class="num">%</th></tr></thead>
     <tbody>${rows.map(({ e, t }) => `<tr class="${t.rank <= 3 ? 'podium' : ''}"><td><a href="#/editie/${e.year}">${e.year}</a></td><td>${esc(e.title)}</td><td>${esc(t.name)}</td>
       <td class="num">${t.rank}${e.teams ? '/' + e.teams : ''}</td><td class="num">${t.total ?? ''}</td><td class="num">${fmtPct(pct(t.total, e.maxPoints))}</td></tr>`).join('')}</tbody></table></div>`,
@@ -488,6 +660,7 @@ async function viewPloeg(k) {
         <span class="sup" style="display:block">${(nameOf[f]?.years || []).sort().join(', ')}</span></span>
         ${isMember() ? `<button class="btn ghost small" data-unlink="${esc(f)}">Ontkoppelen</button>` : ''}</div>`).join('')}</div>` : ''}
     ${isMember() ? `<p class="muted small" style="margin-top:16px">Is dit dezelfde ploeg als een andere (doorstart of andere naam)? Koppel ze via <a href="#/ploegen">Ploegen</a>.</p>` : ''}`;
+  mountTeamChart(rows);
   $('#mybtn').onclick = () => { MY.set(isMine ? null : k); toast(isMine ? 'Niet meer gevolgd' : `${name} is nu je ploeg`); viewPloeg(k); };
   app.onclick = async ev => {
     const f = ev.target.dataset?.unlink; if (!f || !isMember()) return;
@@ -572,7 +745,11 @@ const listenUrl = {
   sp: s => 'https://open.spotify.com/search/' + encodeURIComponent([s.artist, s.title].filter(Boolean).join(' '))
 };
 const teamsOf = s => S.editions?.find(e => String(e.year) === String(s.year))?.teams;
-const SONGREG = [];  // nummers op het huidige scherm, voor het detailblad
+const SONGREG = [];
+const answer = s => [s.artist, s.title].filter(Boolean).join(' – ');
+const roundLbl = s => esc(s.round) + (s.tafel ? ' · vraag ' + s.qn : '') + (s.sub ? ' · ' + esc(s.sub) : '');
+const counts = s => s.tafel ? (s.okT != null ? `${s.okT} juist` : '')
+  : [s.okA != null ? 'artiest ' + s.okA : '', s.okT != null ? 'titel ' + s.okT : ''].filter(Boolean).join(' · ');  // nummers op het huidige scherm, voor het detailblad
 
 function songTable(songs, teams, withYear, opts = {}) {
   const tOf = s => teams ?? teamsOf(s);
@@ -580,18 +757,18 @@ function songTable(songs, teams, withYear, opts = {}) {
   const pc = s => { const v = songPct(s, tOf(s)); return v != null ? v + '%' : ''; };
   if (!songs.length) return '<p class="muted">Geen nummers gevonden.</p>';
   const ids = songs.map(s => SONGREG.push({ ...s, teams: tOf(s) }) - 1);
-  const artistCell = s => s.artist ? `<a href="#/artiest/${encodeURIComponent(artistKey(s.artist))}">${esc(s.artist)}</a>` : '';
+  const artistCell = s => s.tafel ? `<span class="pill">tafelronde</span>${s.q ? ` <span class="small muted">${esc(s.q)}</span>` : ''}` : s.artist ? `<a href="#/artiest/${encodeURIComponent(artistKey(s.artist))}">${esc(s.artist)}</a>` : '';
   const listen = s => `<a class="icbtn" href="${listenUrl.yt(s)}" target="_blank" rel="noopener" title="Zoek op YouTube" aria-label="Zoek op YouTube">${svg('play')}</a><a class="icbtn" href="${listenUrl.sp(s)}" target="_blank" rel="noopener" title="Zoek op Spotify" aria-label="Zoek op Spotify">${svg('headphones')}</a>`;
   return both(`<div class="tablewrap"><table><thead><tr>${opts.rank ? '<th class="num">#</th>' : ''}${withYear ? '<th>Jaar</th>' : ''}<th>Ronde</th><th>Uitvoerder</th><th>Titel</th>
     <th class="num">Artiest juist</th><th class="num">Titel juist</th><th class="num">%</th><th>Niveau</th><th>Luisteren</th></tr></thead>
     <tbody>${songs.map((s, i) => `<tr class="click" data-song="${ids[i]}">${opts.rank ? `<td class="num">${i + 1}</td>` : ''}${withYear ? `<td><a href="#/editie/${s.year}">${s.year}</a></td>` : ''}<td class="small">${esc(s.round)}${s.sub ? ' · <span class="muted">' + esc(s.sub) + '</span>' : ''}</td>
-      <td>${artistCell(s)}</td><td>${esc(s.title)}</td><td class="num">${s.okA ?? ''}</td><td class="num">${s.okT ?? ''}</td>
-      <td class="num">${pc(s)}</td><td>${lbl(s)}</td><td class="listen">${listen(s)}</td></tr>`).join('')}</tbody></table></div>`,
+      <td style="white-space:normal">${artistCell(s)}</td><td>${esc(s.tafel ? answer(s) : s.title)}</td><td class="num">${s.okA ?? ''}</td><td class="num">${s.okT ?? ''}</td>
+      <td class="num">${pc(s)}</td><td>${lbl(s)}</td><td class="listen">${s.tafel ? '' : listen(s)}</td></tr>`).join('')}</tbody></table></div>`,
   `<div class="list">${songs.map((s, i) => `<button class="li two" data-song="${ids[i]}">
       ${opts.rank ? `<span class="lead">${i + 1}</span>` : ''}
-      <span class="body"><span class="hl" style="display:block">${esc(s.artist)}${s.artist && s.title ? ' – ' : ''}${esc(s.title)}</span>
-        <span class="sup" style="display:block">${withYear ? s.year + ' · ' : ''}${esc(s.round)}${s.sub ? ' · ' + esc(s.sub) : ''}</span>
-        <span class="sup" style="display:block">${s.okA != null ? 'artiest ' + s.okA : ''}${s.okA != null && s.okT != null ? ' · ' : ''}${s.okT != null ? 'titel ' + s.okT : ''}</span></span>
+      <span class="body"><span class="hl" style="display:block">${s.tafel ? '📝 ' : ''}${esc(answer(s))}</span>
+        <span class="sup" style="display:block">${withYear ? s.year + ' · ' : ''}${roundLbl(s)}</span>
+        <span class="sup" style="display:block">${s.tafel && s.q ? esc(s.q) + ' · ' : ''}${counts(s)}</span></span>
       <span class="trail"><b>${pc(s)}</b>${lbl(s)}</span></button>`).join('')}</div>`);
 }
 
@@ -603,6 +780,22 @@ function openSong(s) {
     d.addEventListener('click', ev => { if (ev.target === d || ev.target.closest('a,[data-close]')) d.close(); });
   }
   const p = songPct(s, s.teams);
+  if (s.tafel) {
+    d.innerHTML = `<div class="handle"></div><div class="in">
+      <p class="small muted" style="margin:0 0 8px"><a href="#/editie/${s.year}">${s.year}</a> · ${roundLbl(s)}</p>
+      <span class="pill">📝 tafelronde: vraag op papier, geen fragment</span>
+      ${s.q ? `<p style="margin:12px 0 0;font-size:18px">Vraag ${s.qn}: ${esc(s.q)}</p>` : ''}
+      ${s.img ? `<img class="qimg" src="${esc(s.img)}" alt="Beeld bij vraag ${s.qn}">` : ''}
+      <p class="small muted" style="margin:12px 0 0">Antwoord</p>
+      <h2 style="margin:0 0 12px">${esc(answer(s) || '?')}</h2>
+      <div class="stats">
+        ${s.okT != null ? `<div class="stat"><b>${s.okT}${s.teams ? '/' + s.teams : ''}</b>juist</div>` : ''}
+        ${p != null ? `<div class="stat"><b>${p}%</b>${esc(s.label || 'juist')}</div>` : ''}
+      </div>
+      ${s.artist ? `<p style="margin:8px 0 0"><a href="#/artiest/${encodeURIComponent(artistKey(s.artist))}">Alle vragen over ${esc(s.artist)}</a></p>` : ''}
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost small" data-close>Sluiten</button></div></div>`;
+    d.showModal(); return;
+  }
   d.innerHTML = `<div class="handle"></div><div class="in">
     <p class="small muted" style="margin:0 0 4px"><a href="#/editie/${s.year}">${s.year}</a> · ${esc(s.round)}${s.sub ? ' · ' + esc(s.sub) : ''}</p>
     <h2 style="margin:0 0 4px">${esc(s.title || '?')}</h2>
@@ -715,7 +908,7 @@ async function viewNummers(tab) {
       $('#topres').innerHTML = `<div class="list">${a.map((x, i) => artistRow(x, i + 1)).join('')}</div>`;
       return;
     }
-    const withP = all.map(s => ({ s, p: songPct(s, teamsOf(s)) })).filter(x => x.p != null);
+    const withP = all.filter(s => !s.tafel).map(s => ({ s, p: songPct(s, teamsOf(s)) })).filter(x => x.p != null);
     const sum = x => (x.s.okA ?? 0) + (x.s.okT ?? 0);
     withP.sort(top === 'moeilijk' ? (a, b) => a.p - b.p || sum(a) - sum(b) : (a, b) => b.p - a.p || sum(b) - sum(a));
     $('#topnote').textContent = top === 'moeilijk' ? 'De nummers die het minst herkend werden (gemiddelde van artiest en titel juist).' : 'De nummers die bijna iedereen wist.';
