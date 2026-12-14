@@ -198,7 +198,7 @@ export async function viewRonde(year, id) {
           <td><input data-s="${song.id}|title" value="${esc(song.title || '')}" ${dis}></td>
           <td class="num"><input data-s="${song.id}|year" type="number" value="${song.year ?? ''}" style="width:5.2em" ${dis}></td>
           <td class="num muted">${decade(song.year) || ''}</td>
-          <td class="small" style="white-space:normal;min-width:140px;${rp ? `color:${rp.sev === 2 ? 'var(--red)' : 'var(--yellow)'}` : ''}">${rp ? esc(rp.msg) : ''}</td>
+          <td class="small" style="white-space:normal;min-width:140px;${rp ? `color:${rp.sev === 2 ? 'var(--red-ink)' : 'var(--warn)'}` : ''}">${rp ? esc(rp.msg) : ''}</td>
           <td><input type="checkbox" data-s="${song.id}|confirmed" ${song.confirmed ? 'checked' : ''} ${dis}></td>
           <td>${song.youtube ? `<a href="${esc(song.youtube)}" target="_blank" rel="noopener">▶</a> ` : ''}<input data-s="${song.id}|youtube" value="${esc(song.youtube || '')}" placeholder="url" style="width:7em" ${dis}></td>
           <td><input data-s="${song.id}|comment" value="${esc(song.comment || '')}" ${dis}></td>
