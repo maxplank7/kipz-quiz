@@ -67,7 +67,7 @@ async function loadSongs() {
   S.songs.forEach(s => {
     if (!/tafel/i.test(s.round)) return;
     s.tafel = true; s.qn = (qnr[s.year + '|' + s.round] = (qnr[s.year + '|' + s.round] || 0) + 1);
-    const t = TQ[s.year]?.[s.round]?.[s.qn]; if (t) { s.q = t.q; s.img = t.img; if (t.nr) s.qn = t.nr; }
+    const t = TQ[s.year]?.[s.round]?.[s.qn]; if (t) { s.q = t.q; s.img = t.img; if (t.nr) s.qn = t.nr; if (t.a) s.title = t.a; }
   });
   // een ronde waar elk nummer 0/0 heeft, is nog niet geteld (bv. 2026): geen data, geen krakers
   const byRound = {};

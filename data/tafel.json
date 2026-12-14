@@ -1,5 +1,5 @@
 {
- "_uitleg": "Tafelrondevragen: per jaar en ronde de vraag (q), een uitsnede van het blad (img) en waar nodig het vraagnummer op het blad (nr). Sleutel = volgorde in archief.json. Bron: Tafelronde-presentaties en -PDF's in de KIPZ-drive.",
+ "_uitleg": "Tafelrondevragen: per jaar en ronde de vraag (q), een uitsnede van het blad (img) en waar nodig het vraagnummer op het blad (nr). Sleutel = volgorde in archief.json. Bron: Tafelronde-presentaties en -PDF's in de KIPZ-drive. Optioneel veld a: verbeterd antwoord (overschrijft de titel uit het archief).",
  "2018": {
   "Tafelronde 1": {
    "1": {
@@ -103,7 +103,8 @@
    },
    "2": {
     "q": "Artiest?",
-    "img": "img/tafel/2019-t1-2.jpg"
+    "img": "img/tafel/2019-t1-2.jpg",
+    "a": "2 Fabiola"
    },
    "3": {
     "q": "Artiest?",
