@@ -20,7 +20,7 @@
 ## Bestanden
 - `index.html`: shell en navigatie
 - `js/firebase.js`: config, auth, Firestore-exports, lijst `ADMINS`
-- `js/app.js`: router (hash-routes) en schermen Home, Archief, Editie, Ploeg, Nummers, Ploegen, Beheer
+- `js/app.js`: router (hash-routes) en schermen Home, Archief, Editie, Ploeg, Nummers, Ploegen (alle ploegen ooit + koppelen), Inschrijvingen (verborgen), Beheer
 - `js/matrix.js`: antwoordenmatrix (overzicht, ronde-editor, herhalingscheck, Excel-export, import 2026)
 - `css/app.css`
 - `data/archief.json`: archief 2017 tot 2026 (edities, eindstanden 2017 tot 2026 met scores per ronde vanaf 2022, 1695 nummers met aantal ploegen dat artiest/titel juist had, link naar de forumbespreking per editie). Publieke forumdata (muziekquizzen.be).
@@ -42,11 +42,12 @@
 - `editions/{jaar}/matrix/{rondeId}`: `{ nr, title, explain, type: '1x15'|'3x5', owner, knipper, tipblad, status: idee|bezig|te bevestigen|klaar, subthemes: [..], songs: { <songId>: { o, sub, artist, title, year, youtube, comment, confirmed, scores: { matt: 1..5, ... } } } }`. Songs zijn een map zodat updates per veld kunnen (`updateDoc` met `songs.<id>.scores.<lid>`) zonder elkaar te overschrijven.
 - `archive/songs_{jaar}`: `{ year, songs: [{ round, sub, artist, title, okA, okT, label }] }`
 - Ploegen worden over de jaren gekoppeld via `key` = genormaliseerde naam.
+- `teamLinks/{key}`: `{ to: <key hoofdploeg>, by, at }`. Koppelt een ploeg aan een andere (doorstart, andere naam). Leden mogen koppelen. Bij het laden zet de app `ranking[].key` om naar de hoofdploeg (`canon()`, volgt ketens); de originele key staat in `ownKey`. Pagina `#/ploegen`: alle ploegen ooit, aanvinken en koppelen; ontkoppelen op het ploegprofiel.
 - matrixConfig standaard: weggever bij gemiddelde <= 1.5, kraker >= 3.8, doel per ronde 5 weggevers / 7 matig / 3 krakers van 15, decennia-doel 1950s 3%, 60s 6%, 70s 15%, 80s 15%, 90s 15%, 00s 18%, 10s 18%, 20s 10%. Score per lid per nummer: 1 = weggever, 3 = ken titel of uitvoerder, 5 = nooit van gehoord.
 
 ## Status
 - Matrix staat voorlopig uit (`MATRIX_ON = false` in `js/app.js`): geen menu, geen routes, geen kaart in Beheer. Code en data blijven.
-- Volgende editie staat voorlopig uit (`NEXT_ON = false` in `js/app.js`): geen Ploegen-pagina, geen kaart 'volgende editie' op Home, geen Editie-kaart in Beheer.
+- Volgende editie staat voorlopig uit (`NEXT_ON = false` in `js/app.js`): geen Inschrijvingen-pagina (`#/inschrijvingen`, ploegen 2027), geen kaart 'volgende editie' op Home, geen Editie-kaart in Beheer.
 - Huisstijl in light mode (wit/lichtgrijs, groen als tekstkleur, geel enkel als markering).
 - Dag 1 klaar: login met rollen, archief (9 edities), Hall of Fame, ploegprofielen, nummers zoeken, ploegen 2027, beheer (leden, editie, import, back-up json).
 - Dag 2 klaar: matrix. Regels gepubliceerd op 14/12/2026 via de Firebase CLI. Matrix 2026 nog niet geimporteerd (matrix staat nu toch uit).
@@ -58,6 +59,6 @@
 - Beamer (ingelogde laptop): live ranking ("stand na ronde X"), rollende lijst, eindstand-reveal met podium. Leden van het publiek kunnen afgeleid worden door tussenstanden: Maxim wil dit op de debrief bespreken, dus maak het aan/uit te zetten.
 - Na de quiz: Sander telt per fragment hoeveel ploegen artiest/titel juist hadden; app moet dat kunnen invoeren en een forumpost genereren.
 **Dag 4**: voorraad, kosten, resultaat, export naar xlsx, bestelling volgend jaar (marge 30%).
-**Later**: ploegen die doorstarts van elkaar zijn (andere naam, zelfde ploeg) aan elkaar koppelen. Sander levert de lijst; aanvullen in `ALIAS` van `tools/add_forum_history.py` of als apart veld in de data.
+**Later**: Sander koppelt de doorstarts zelf via Ploegen in de app (opgeslagen in `teamLinks`).
 **Later ook**: draaiboek/taken, vrijwilligers, inschrijvingspagina met wachtlijst, feedbackformulier, publiek archief.
 - De oude kassa- en score-app blijven in 2027 als reserve.

@@ -29,6 +29,10 @@ service cloud.firestore {
         allow read, write: if isMember();
       }
     }
+    // Koppelingen tussen ploegen (doorstarts, andere naam): alle leden mogen koppelen
+    match /teamLinks/{id} {
+      allow read, write: if isMember();
+    }
     // Archief: nummers per editie
     match /archive/{doc} {
       allow read: if isMember();

@@ -19,9 +19,35 @@ const isAdmin = () => S.role === 'admin';
 
 async function loadEditions(force) {
   if (S.editions && !force) return S.editions;
-  const snap = await getDocs(collection(db, 'editions'));
+  const [snap, lsnap] = await Promise.all([getDocs(collection(db, 'editions')), getDocs(collection(db, 'teamLinks')).catch(() => ({ docs: [] }))]);
+  S.links = Object.fromEntries(lsnap.docs.map(d => [d.id, d.data().to]));
   S.editions = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.year - a.year);
+  // gekoppelde ploegen (doorstarts, andere schrijfwijze) krijgen één key
+  for (const e of S.editions) {
+    for (const t of e.ranking || []) { t.ownKey ||= t.key; t.key = canon(t.ownKey); }
+    if (e.winnerKey) { e.ownWinnerKey ||= e.winnerKey; e.winnerKey = canon(e.ownWinnerKey); }
+  }
   return S.editions;
+}
+// volgt koppelingen a -> b -> c tot de hoofdploeg
+function canon(k) {
+  const seen = new Set();
+  while (S.links?.[k] && !seen.has(k)) { seen.add(k); k = S.links[k]; }
+  return k;
+}
+// alle ploegen ooit, samengevoegd volgens de koppelingen
+function allTeams(eds) {
+  const T = {};
+  for (const e of [...eds].filter(x => x.status === 'archief').sort((a, b) => a.year - b.year)) {
+    for (const t of e.ranking || []) {
+      const r = (T[t.key] ||= { key: t.key, name: t.name, names: new Set(), own: new Set(), years: [], wins: 0, podium: 0, bestRank: null, best: null, last: 0 });
+      r.name = t.name; r.last = e.year; r.names.add(t.name); r.own.add(t.ownKey); r.years.push(e.year);
+      if (t.rank === 1) r.wins++; if (t.rank <= 3) r.podium++;
+      if (r.bestRank == null || t.rank < r.bestRank) r.bestRank = t.rank;
+      const p = pct(t.total, e.maxPoints); if (p != null && (r.best == null || p > r.best)) r.best = p;
+    }
+  }
+  return Object.values(T);
 }
 async function loadSongs() {
   if (S.songs) return S.songs;
@@ -81,14 +107,14 @@ initMatrix({ S, app, esc, toast, $, loadEditions, loadSongs, isAdmin, addUnsub: 
 const routes = {
   ...(MATRIX_ON ? { matrix: viewMatrix, ronde: viewRonde } : {}),
   '': viewHome, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
-  nummers: viewNummers, beheer: viewBeheer,
-  ...(NEXT_ON ? { ploegen: viewPloegen } : {})
+  nummers: viewNummers, ploegen: viewAllePloegen, beheer: viewBeheer,
+  ...(NEXT_ON ? { inschrijvingen: viewPloegen } : {})
 };
 async function route() {
   if (!S.role) return;
   cleanup();
   const [name, ...args] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + ({ ronde: 'matrix', editie: 'archief', ploeg: 'archief' }[name] || name || '')));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + ({ ronde: 'matrix', editie: 'archief', ploeg: 'ploegen' }[name] || name || '')));
   const fn = routes[name] || viewHome;
   app.innerHTML = '<p class="muted center">Laden…</p>';
   try { await fn(...args); } catch (e) { console.error(e); app.innerHTML = `<div class="card"><h2>Er ging iets mis</h2><p class="muted">${esc(e.message)}</p></div>`; }
@@ -109,7 +135,7 @@ async function viewHome() {
       <div class="year" style="margin-top:.4rem">${act.year}</div>
       <div class="title">${esc(act.title)}</div>
       <p class="muted">${esc(fmtDate(act.date) || 'datum nog te bepalen')}${act.venue ? ' · ' + esc(act.venue) : ''}</p>
-      <a class="btn small" href="#/ploegen">Ploegen</a></div>`
+      <a class="btn small" href="#/inschrijvingen">Ploegen</a></div>`
       : `<div class="card"><p>Er is nog geen nieuwe editie aangemaakt.</p>${isAdmin() ? '<a class="btn small" href="#/beheer">Maak editie aan</a>' : ''}</div>`}
     <div class="stats">
       <div class="stat"><b>${arch.length}</b>edities</div>
@@ -221,21 +247,91 @@ function songTable(songs, teams, withYear) {
 
 async function viewPloeg(k) {
   const eds = await loadEditions();
+  k = canon(k);
   const rows = [];
   for (const e of eds) {
-    const t = (e.ranking || []).find(x => x.key === k);
-    if (t) rows.push({ e, t });
-    else if (!e.ranking?.length && (e.winnerKey === k)) rows.push({ e, t: { name: e.winner, rank: 1, total: e.winScore } });
+    const ts = (e.ranking || []).filter(x => x.key === k);
+    ts.forEach(t => rows.push({ e, t }));
+    if (!ts.length && !e.ranking?.length && (e.winnerKey === k)) rows.push({ e, t: { name: e.winner, rank: 1, total: e.winScore } });
   }
   const name = rows[0]?.t.name || k;
-  app.innerHTML = `<a href="#/archief" class="small">← archief</a><h1>${esc(name)}</h1>
-    <div class="stats"><div class="stat"><b>${rows.length}</b>keer gezien</div>
+  // namen per eigen key, voor de lijst met koppelingen
+  const nameOf = {};
+  eds.forEach(e => (e.ranking || []).forEach(t => { nameOf[t.ownKey] ||= { name: t.name, years: [] }; nameOf[t.ownKey].years.push(e.year); }));
+  const linked = Object.keys(S.links || {}).filter(f => canon(f) === k);
+  app.innerHTML = `<a href="#/ploegen" class="small">← alle ploegen</a><h1>${esc(name)}</h1>
+    <div class="stats"><div class="stat"><b>${rows.length}</b>deelnames</div>
       <div class="stat"><b>${rows.filter(r => r.t.rank === 1).length}</b>🏆</div>
       <div class="stat"><b>${rows.filter(r => r.t.rank <= 3).length}</b>podium</div></div>
     <div class="tablewrap"><table><thead><tr><th>Jaar</th><th>Editie</th><th>Naam toen</th><th class="num">Plaats</th><th class="num">Punten</th><th class="num">%</th></tr></thead>
     <tbody>${rows.map(({ e, t }) => `<tr class="${t.rank <= 3 ? 'podium' : ''}"><td><a href="#/editie/${e.year}">${e.year}</a></td><td>${esc(e.title)}</td><td>${esc(t.name)}</td>
       <td class="num">${t.rank}${e.teams ? '/' + e.teams : ''}</td><td class="num">${t.total ?? ''}</td><td class="num">${fmtPct(pct(t.total, e.maxPoints))}</td></tr>`).join('')}</tbody></table></div>
-    <p class="muted small">Ploegen worden over de jaren gekoppeld op naam. Van 2017 tot 2021 kennen we enkel de winnaar.</p>`;
+    ${linked.length ? `<h2 style="margin-top:1.5rem">Gekoppeld</h2>
+      <p class="muted small">Deze ploegen tellen mee als ${esc(name)}.</p>
+      <div class="tablewrap"><table><tbody>${linked.map(f => `<tr><td>${esc(nameOf[f]?.name || f)}</td><td class="small muted">${(nameOf[f]?.years || []).sort().join(', ')}</td>
+        <td><button class="btn ghost small" data-unlink="${esc(f)}">Ontkoppelen</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    <p class="muted small" style="margin-top:1rem">Is dit dezelfde ploeg als een andere (doorstart of andere naam)? Koppel ze via <a href="#/ploegen">Ploegen</a>.</p>`;
+  app.onclick = async ev => {
+    const f = ev.target.dataset?.unlink; if (!f) return;
+    if (!confirm(`${nameOf[f]?.name || f} ontkoppelen?`)) return;
+    await deleteDoc(doc(db, 'teamLinks', f)); S.editions = null; toast('Ontkoppeld'); app.onclick = null; viewPloeg(f);
+  };
+  unsub.push(() => { app.onclick = null; });
+}
+
+async function viewAllePloegen() {
+  const eds = await loadEditions();
+  const all = allTeams(eds);
+  const sel = new Set();
+  app.innerHTML = `<h1>Ploegen</h1>
+    <p class="muted">Alle ${all.length} ploegen die ooit meededen aan KIPZ, sinds 2017. Is een ploeg een doorstart van een andere, of staat ze er onder een andere naam? Vink ze aan en koppel ze: dan tellen ze als één ploeg in de Hall of Fame en op het ploegprofiel.</p>
+    <div class="row"><input id="q" placeholder="Zoek ploeg…" style="flex:1;min-width:220px">
+      <select id="sort"><option value="n">meeste deelnames</option><option value="name">naam</option><option value="last">laatst meegedaan</option><option value="rank">beste plaats</option></select></div>
+    <div class="card" id="bar" hidden style="position:sticky;top:4rem;z-index:4;margin:.8rem 0;border-color:var(--red)"></div>
+    <p class="small muted" id="cnt"></p><div id="res"></div>`;
+  const norm = v => v.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const render = () => {
+    const q = norm($('#q').value.trim()), so = $('#sort').value;
+    let r = all.filter(t => !q || [...t.names].some(n => norm(n).includes(q)));
+    const cmp = { n: (a, b) => b.years.length - a.years.length || b.last - a.last, name: (a, b) => a.name.localeCompare(b.name, 'nl'),
+      last: (a, b) => b.last - a.last || b.years.length - a.years.length, rank: (a, b) => a.bestRank - b.bestRank || b.years.length - a.years.length }[so];
+    r.sort(cmp);
+    $('#cnt').textContent = `${r.length} ploegen`;
+    $('#res').innerHTML = `<div class="tablewrap"><table><thead><tr><th></th><th>Ploeg</th><th class="num">Deelnames</th><th>Jaren</th><th class="num">Beste plaats</th><th class="num">🏆</th><th class="num">Podium</th><th class="num">Beste %</th></tr></thead>
+      <tbody>${r.map(t => { const other = [...t.names].filter(n => n !== t.name); return `<tr>
+        <td><input type="checkbox" data-k="${esc(t.key)}" ${sel.has(t.key) ? 'checked' : ''}></td>
+        <td style="white-space:normal"><a href="#/ploeg/${encodeURIComponent(t.key)}">${esc(t.name)}</a>${other.length ? `<br><span class="small muted">ook: ${other.map(esc).join(', ')}</span>` : ''}</td>
+        <td class="num">${t.years.length}</td><td class="small muted">${t.years.join(', ')}</td><td class="num">${t.bestRank ?? ''}</td>
+        <td class="num medal">${t.wins || ''}</td><td class="num">${t.podium || ''}</td><td class="num">${fmtPct(t.best)}</td></tr>`; }).join('')}</tbody></table></div>`;
+  };
+  const bar = () => {
+    const picked = all.filter(t => sel.has(t.key)).sort((a, b) => b.last - a.last);
+    $('#bar').hidden = !picked.length;
+    if (!picked.length) return;
+    $('#bar').innerHTML = picked.length < 2 ? `<p>Vink nog een ploeg aan om te koppelen. <button class="btn ghost small" id="clr">Wissen</button></p>`
+      : `<div class="row"><b>${picked.length} ploegen koppelen.</b> Hoofdnaam:
+        <select id="main">${picked.map(t => `<option value="${esc(t.key)}">${esc(t.name)} (${t.years.join(', ')})</option>`).join('')}</select>
+        <button class="btn small" id="link">Koppelen</button><button class="btn ghost small" id="clr">Wissen</button></div>`;
+  };
+  $('#q').oninput = render; $('#sort').onchange = render;
+  $('#res').onchange = ev => { const k = ev.target.dataset.k; if (!k) return; ev.target.checked ? sel.add(k) : sel.delete(k); bar(); };
+  $('#bar').onclick = async ev => {
+    if (ev.target.id === 'clr') { sel.clear(); render(); bar(); }
+    if (ev.target.id !== 'link') return;
+    const main = $('#main').value, picked = all.filter(t => sel.has(t.key));
+    const others = picked.filter(t => t.key !== main);
+    const mainYears = new Set(picked.find(t => t.key === main).years);
+    const clash = others.flatMap(t => t.years.filter(y => mainYears.has(y)).map(y => `${t.name} (${y})`));
+    if (clash.length && !confirm(`Let op: deze ploegen speelden in hetzelfde jaar mee: ${clash.join(', ')}. Toch koppelen?`)) return;
+    ev.target.disabled = true;
+    const b = writeBatch(db);
+    others.forEach(t => b.set(doc(db, 'teamLinks', t.key), { to: main, by: S.user.email, at: serverTimestamp() }));
+    await b.commit();
+    toast(`${others.length + 1} ploegen gekoppeld`);
+    S.editions = null;
+    location.hash = '#/ploeg/' + encodeURIComponent(main);
+  };
+  render();
 }
 
 async function viewNummers() {
@@ -277,7 +373,7 @@ async function viewPloegen() {
     $('#list').innerHTML = teams.length ? `<div class="tablewrap"><table><thead><tr><th class="num">Nr</th><th>Ploeg</th><th>Status</th><th>Eerder</th>${isAdmin() ? '<th></th>' : ''}</tr></thead>
       <tbody>${teams.map(t => `<tr><td class="num">${t.nr}</td><td>${esc(t.name)}</td>
         <td>${isAdmin() ? `<select data-st="${t.id}">${['Betaald', 'Nog te betalen', 'Wachtlijst'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` : esc(t.status)}</td>
-        <td class="small muted">${(past[key(t.name)] || []).join(', ')}</td>
+        <td class="small muted">${(past[canon(key(t.name))] || []).join(', ')}</td>
         ${isAdmin() ? `<td><button class="btn ghost small" data-del="${t.id}">✕</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">Nog geen ploegen.</p>';
   }));
