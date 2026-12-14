@@ -1,5 +1,5 @@
 {
- "_uitleg": "Tafelrondevragen: per jaar en ronde de vraag (q) en eventueel een beeld (img) per vraagnummer (volgorde in archief.json). Bron: Tafelronde-presentaties en -PDF's in de KIPZ-drive. Songteksten (openingszinnen, Google Translate) staan er bewust niet in. Optioneel 'nr': het vraagnummer op het blad, als dat afwijkt van de volgorde in het archief (2018 Tafelronde 2: de festivalvraag 6 ontbreekt in het archief).",
+ "_uitleg": "Tafelrondevragen: per jaar en ronde de vraag (q), een uitsnede van het blad (img) en waar nodig het vraagnummer op het blad (nr). Sleutel = volgorde in archief.json. Bron: Tafelronde-presentaties en -PDF's in de KIPZ-drive.",
  "2018": {
   "Tafelronde 1": {
    "1": {
@@ -23,23 +23,28 @@
     "img": "img/tafel/2018-t1-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival in 2018? Oscar and the Wolf, Years & Years, Jessie J, Tom Odell, DJ Rashida, Lil' Kleine, Bruno Mars"
+    "q": "Welk Belgisch festival in 2018?",
+    "img": "img/tafel/2018-t1-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Mark Hoppus, Travis Barker, Matt Skiba"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2018-t1-7.jpg"
    },
    "8": {
     "q": "Welke artiest (uit setlist 2018)?",
     "img": "img/tafel/2018-t1-8.jpg"
    },
    "9": {
-    "q": "Welk land? Scorpions, Tokio Hotel, Nena, Digitalism, Guano Apes"
+    "q": "Welk land?",
+    "img": "img/tafel/2018-t1-9.jpg"
    },
    "10": {
-    "q": "Titel van dit nummer?"
+    "q": "Titel van dit nummer?",
+    "img": "img/tafel/2018-t1-10.jpg"
    },
    "11": {
-    "q": "Echte naam van welke artiest? Calvin Cordozar Broadus Jr."
+    "q": "Echte naam van welke artiest?",
+    "img": "img/tafel/2018-t1-11.jpg"
    }
   },
   "Tafelronde 2": {
@@ -64,8 +69,9 @@
     "img": "img/tafel/2018-t2-5.jpg"
    },
    "6": {
-    "q": "Huidige leden van welke band? Mathieu Terryn, Simon Nuytten, Oliver Symons, Tom Goovaerts, Robbe Vekeman",
-    "nr": 7
+    "q": "Huidige leden van welke band?",
+    "nr": 7,
+    "img": "img/tafel/2018-t2-6.jpg"
    },
    "7": {
     "q": "Welke artiest (uit setlist 2017)?",
@@ -73,16 +79,19 @@
     "nr": 8
    },
    "8": {
-    "q": "Welk land? Thin Lizzy, The Cranberries, The Script, Them, Therapy?",
-    "nr": 9
+    "q": "Welk land?",
+    "nr": 9,
+    "img": "img/tafel/2018-t2-8.jpg"
    },
    "9": {
     "q": "Titel van dit nummer?",
-    "nr": 10
+    "nr": 10,
+    "img": "img/tafel/2018-t2-9.jpg"
    },
    "10": {
-    "q": "Echte naam van welke artiest? Sabrina Tack",
-    "nr": 11
+    "q": "Echte naam van welke artiest?",
+    "nr": 11,
+    "img": "img/tafel/2018-t2-10.jpg"
    }
   }
  },
@@ -109,23 +118,28 @@
     "img": "img/tafel/2019-t1-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival 2019? Interpol, Limp Bizkit, Arsenal, Live, Tears for Fears, Midnight Oil, Flogging Molly, Boef"
+    "q": "Welk Belgisch festival 2019?",
+    "img": "img/tafel/2019-t1-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Ricky Wilson, Andrew White, Simon Rix, Nick Baines, Vijay Mistry"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2019-t1-7.jpg"
    },
    "8": {
     "q": "Artiest (setlist 2019)?",
     "img": "img/tafel/2019-t1-8.jpg"
    },
    "9": {
-    "q": "Welk land? Afrojack, Dotan, Within Temptation, 2 Brothers on the 4th Floor"
+    "q": "Welk land?",
+    "img": "img/tafel/2019-t1-9.jpg"
    },
    "10": {
-    "q": "Titel nummer?"
+    "q": "Titel nummer?",
+    "img": "img/tafel/2019-t1-10.jpg"
    },
    "11": {
-    "q": "Artiestennaam? Peter Gene Hernandez"
+    "q": "Artiestennaam?",
+    "img": "img/tafel/2019-t1-11.jpg"
    }
   },
   "Tafelronde 2": {
@@ -150,23 +164,28 @@
     "img": "img/tafel/2019-t2-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival 2019? Bon Jovi, Skunk Anansie, Anouk, John Butler Trio, Switchfoot, John Fogerty, Jimmy Barnes"
+    "q": "Welk Belgisch festival 2019?",
+    "img": "img/tafel/2019-t2-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Alex Callier, Raymond Geerts, Luka Cruysberghs"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2019-t2-7.jpg"
    },
    "8": {
     "q": "Artiest (setlist 2019)?",
     "img": "img/tafel/2019-t2-8.jpg"
    },
    "9": {
-    "q": "Welk land? The Magician, Puggy, Nacht und Nebel, Telex"
+    "q": "Welk land?",
+    "img": "img/tafel/2019-t2-9.jpg"
    },
    "10": {
-    "q": "Titel nummer?"
+    "q": "Titel nummer?",
+    "img": "img/tafel/2019-t2-10.jpg"
    },
    "11": {
-    "q": "Artiestennaam? Felix De Laet"
+    "q": "Artiestennaam?",
+    "img": "img/tafel/2019-t2-11.jpg"
    }
   }
  },
@@ -193,20 +212,24 @@
     "img": "img/tafel/2021-t1-5.jpg"
    },
    "6": {
-    "q": "Leden van welke band? Mel B, Emma Bunton, Melanie C, Geri Halliwell, Victoria Beckham"
+    "q": "Leden van welke band?",
+    "img": "img/tafel/2021-t1-6.jpg"
    },
    "7": {
     "q": "Welke artiest (uit setlist 1978)?",
     "img": "img/tafel/2021-t1-7.jpg"
    },
    "8": {
-    "q": "Welk land? Axwell, The Hives, Neiked, Rednex, Robyn, Tiamat"
+    "q": "Welk land?",
+    "img": "img/tafel/2021-t1-8.jpg"
    },
    "9": {
-    "q": "Titel van dit nummer?"
+    "q": "Titel van dit nummer?",
+    "img": "img/tafel/2021-t1-9.jpg"
    },
    "10": {
-    "q": "Echte naam van welke artiest? Tijs Michiel Verwest"
+    "q": "Echte naam van welke artiest?",
+    "img": "img/tafel/2021-t1-10.jpg"
    }
   },
   "Tafelronde 2": {
@@ -231,27 +254,32 @@
     "img": "img/tafel/2021-t2-5.jpg"
    },
    "6": {
-    "q": "Huidige leden van welke band? Midge Ure, Chris Cross, Billy Currie, Warren Cann"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2021-t2-6.jpg"
    },
    "7": {
     "q": "Welke artiest (uit setlist 2020)?",
     "img": "img/tafel/2021-t2-7.jpg"
    },
    "8": {
-    "q": "Welk land? The Datsuns, Fat Freddy's Drop, Neil Finn, Aldous Harding, Lorde, OMC"
+    "q": "Welk land?",
+    "img": "img/tafel/2021-t2-8.jpg"
    },
    "9": {
-    "q": "Titel van dit nummer?"
+    "q": "Titel van dit nummer?",
+    "img": "img/tafel/2021-t2-9.jpg"
    },
    "10": {
-    "q": "Echte naam van welke artiest? Curtis Jackson"
+    "q": "Echte naam van welke artiest?",
+    "img": "img/tafel/2021-t2-10.jpg"
    }
   }
  },
  "2022": {
   "Tafelronde 1": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2022-t1-1.jpg"
    },
    "2": {
     "q": "Welke muziekprijs?",
@@ -270,25 +298,30 @@
     "img": "img/tafel/2022-t1-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival in 2022? Bazart, Equal Idiots, Kaiser Chiefs, Elbow, Gladde Paling, Inhaler"
+    "q": "Welk Belgisch festival in 2022?",
+    "img": "img/tafel/2022-t1-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Luke Pritchard, Hugh Harris, Peter Denton, Alexis Nuñez"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2022-t1-7.jpg"
    },
    "8": {
     "q": "Welke artiest (uit setlist 2022)?",
     "img": "img/tafel/2022-t1-8.jpg"
    },
    "9": {
-    "q": "Welk land? Boney M, Scorpions, Lou Bega, Guano Apes"
+    "q": "Welk land?",
+    "img": "img/tafel/2022-t1-9.jpg"
    },
    "10": {
-    "q": "Google Translate van welk nummer?"
+    "q": "Google Translate van welk nummer?",
+    "img": "img/tafel/2022-t1-10.jpg"
    }
   },
   "Tafelronde 2": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2022-t2-1.jpg"
    },
    "2": {
     "q": "Welke muziekprijs?",
@@ -307,27 +340,32 @@
     "img": "img/tafel/2022-t2-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival in 2022? Placebo, Noordkaap, The Kid Laroi, The Specials, Sylvie Kreusch"
+    "q": "Welk Belgisch festival in 2022?",
+    "img": "img/tafel/2022-t2-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Jonas Meukens, Niels Meukens, Philip Valkiers, Thomas Valkiers"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2022-t2-7.jpg"
    },
    "8": {
     "q": "Welke artiest (uit setlist 2022)?",
     "img": "img/tafel/2022-t2-8.jpg"
    },
    "9": {
-    "q": "Welk land? Ibeyi, Kavinsky, Aya Nakamura, DJ Snake, Gesaffelstein"
+    "q": "Welk land?",
+    "img": "img/tafel/2022-t2-9.jpg"
    },
    "10": {
-    "q": "Google Translate van welk nummer?"
+    "q": "Google Translate van welk nummer?",
+    "img": "img/tafel/2022-t2-10.jpg"
    }
   }
  },
  "2023": {
   "Tafelronde 1": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2023-t1-1.jpg"
    },
    "2": {
     "q": "Dochter van?",
@@ -346,25 +384,30 @@
     "img": "img/tafel/2023-t1-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival in 2023? Anne-Marie, Nothing But Thieves, Bonobo, Amelie Lens, Boygenius, Yungblud"
+    "q": "Welk Belgisch festival in 2023?",
+    "img": "img/tafel/2023-t1-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Don Henley, Joe Walsh, Timothy B. Schmit, Deacon Frey, Vince Gill"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2023-t1-7.jpg"
    },
    "8": {
     "q": "Welke artiest (uit setlist 2023)?",
     "img": "img/tafel/2023-t1-8.jpg"
    },
    "9": {
-    "q": "Welk land? Hot Hot Heat, Nickelback, Simple Plan, Rush"
+    "q": "Welk land?",
+    "img": "img/tafel/2023-t1-9.jpg"
    },
    "10": {
-    "q": "Google Translate van welk nummer?"
+    "q": "Google Translate van welk nummer?",
+    "img": "img/tafel/2023-t1-10.jpg"
    }
   },
   "Tafelronde 2": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2023-t2-1.jpg"
    },
    "2": {
     "q": "Zoon van?",
@@ -383,27 +426,32 @@
     "img": "img/tafel/2023-t2-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival in 2023? Sean Paul, Bastille, Regi, Metejoor, Franz Ferdinand"
+    "q": "Welk Belgisch festival in 2023?",
+    "img": "img/tafel/2023-t2-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Josh Homme, Troy Van Leeuwen, Michael Shuman, Dean Fertita, Jon Theodore"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2023-t2-7.jpg"
    },
    "8": {
     "q": "Welke artiest (uit setlist 2023)?",
     "img": "img/tafel/2023-t2-8.jpg"
    },
    "9": {
-    "q": "Welk land? Girls in Hawaii, Ghinzu, Suarez, Starflam"
+    "q": "Welk land?",
+    "img": "img/tafel/2023-t2-9.jpg"
    },
    "10": {
-    "q": "Google Translate van welk nummer?"
+    "q": "Google Translate van welk nummer?",
+    "img": "img/tafel/2023-t2-10.jpg"
    }
   }
  },
  "2024": {
   "Tafelronde 1": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2024-t1-1.jpg"
    },
    "2": {
     "q": "Welke muziekprijs (voorloper MIA's)?",
@@ -422,28 +470,34 @@
     "img": "img/tafel/2024-t1-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival in 2024? Cradle of Filth, Europe, Heideroosjes, Channel Zero"
+    "q": "Welk Belgisch festival in 2024?",
+    "img": "img/tafel/2024-t1-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Erik Goossens, Pat Krimson, Olivier Adams"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2024-t1-7.jpg"
    },
    "8": {
     "q": "Welke artiest (uit setlist 2024)?",
     "img": "img/tafel/2024-t1-8.jpg"
    },
    "9": {
-    "q": "Afkomstig uit welk land? Shaggy, Sean Paul, Jimmy Cliff, Grace Jones"
+    "q": "Afkomstig uit welk land?",
+    "img": "img/tafel/2024-t1-9.jpg"
    },
    "10": {
-    "q": "Google Translate van welk nummer?"
+    "q": "Google Translate van welk nummer?",
+    "img": "img/tafel/2024-t1-10.jpg"
    }
   },
   "Tafelronde 2": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2024-t2-1.jpg"
    },
    "2": {
-    "q": "Welk Belgisch rockduo? 7x Pukkelpop, 6x Rock Werchter, 1x Jeugdhuis De Muze in Zottegem"
+    "q": "Welk Belgisch rockduo?",
+    "img": "img/tafel/2024-t2-2.jpg"
    },
    "3": {
     "q": "Welke DJ?",
@@ -458,30 +512,36 @@
     "img": "img/tafel/2024-t2-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival in 2024? Warhaus, Interpol, Gossip, Ben Howard, Sheryl Crow"
+    "q": "Welk Belgisch festival in 2024?",
+    "img": "img/tafel/2024-t2-6.jpg"
    },
    "7": {
-    "q": "Huidige leden van welke band? Kim Sasabone, Denise van Rijswijk, Robin Pors, Donny Latupeirissa"
+    "q": "Huidige leden van welke band?",
+    "img": "img/tafel/2024-t2-7.jpg"
    },
    "8": {
     "q": "Welke artiest (uit setlist 2024)?",
     "img": "img/tafel/2024-t2-8.jpg"
    },
    "9": {
-    "q": "Welk land? INXS, Wolfmother, Tame Impala, Jet"
+    "q": "Welk land?",
+    "img": "img/tafel/2024-t2-9.jpg"
    },
    "10": {
-    "q": "Google Translate van welk nummer?"
+    "q": "Google Translate van welk nummer?",
+    "img": "img/tafel/2024-t2-10.jpg"
    }
   }
  },
  "2025": {
   "Tafelronde 1": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2025-t1-1.jpg"
    },
    "2": {
-    "q": "LikeMe seizoen 1 + Ultratop: wie ontbreekt? Pommelien Thijs, Maksim Stojanac, Francisco Schuster, ..."
+    "q": "LikeMe seizoen 1 + Ultratop: wie ontbreekt?",
+    "img": "img/tafel/2025-t1-2.jpg"
    },
    "3": {
     "q": "Welke DJ zien we hier?",
@@ -496,16 +556,20 @@
     "img": "img/tafel/2025-t1-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival? Nelly Furtado, Pommelien Thijs, Dizzee Rascal, Bazart, Kaiser Chiefs"
+    "q": "Welk Belgisch festival?",
+    "img": "img/tafel/2025-t1-6.jpg"
    },
    "7": {
-    "q": "Uit welk land? Karol G, J Balvin, Shakira, Juanes"
+    "q": "Uit welk land?",
+    "img": "img/tafel/2025-t1-7.jpg"
    },
    "8": {
-    "q": "Welke band? Bruce Dickinson, Steve Harris, Dave Murray, Adrian Smith, Janick Gers, Nicko McBrain"
+    "q": "Welke band?",
+    "img": "img/tafel/2025-t1-8.jpg"
    },
    "9": {
-    "q": "Google translate van?"
+    "q": "Google translate van?",
+    "img": "img/tafel/2025-t1-9.jpg"
    },
    "10": {
     "q": "Setlist van welke band (2025)?",
@@ -514,10 +578,12 @@
   },
   "Tafelronde 2": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2025-t2-1.jpg"
    },
    "2": {
-    "q": "Nummers 1 Tijdloze: wie ontbreekt? Smells Like Teen Spirit van Nirvana, Angie van de Rolling Stones, Mia van Gorky, Stairway To Heaven van Led Zeppelin, Black van Pearl Jam, The Chain van Fleetwood Mac en ???"
+    "q": "Nummers 1 Tijdloze: wie ontbreekt?",
+    "img": "img/tafel/2025-t2-2.jpg"
    },
    "3": {
     "q": "Tijdens concert van welke band?",
@@ -532,16 +598,20 @@
     "img": "img/tafel/2025-t2-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival? Bryan Adams, Texas, Skunk Anansie, Portland, Lottery Winners"
+    "q": "Welk Belgisch festival?",
+    "img": "img/tafel/2025-t2-6.jpg"
    },
    "7": {
-    "q": "Uit welk land? a-ha, Röyksopp, Turbonegro, Madcon"
+    "q": "Uit welk land?",
+    "img": "img/tafel/2025-t2-7.jpg"
    },
    "8": {
-    "q": "Welke band? Gavin Rossdale, Robin Goodridge, Chris Traynor, Corey Britz"
+    "q": "Welke band?",
+    "img": "img/tafel/2025-t2-8.jpg"
    },
    "9": {
-    "q": "Google translate van?"
+    "q": "Google translate van?",
+    "img": "img/tafel/2025-t2-9.jpg"
    },
    "10": {
     "q": "Setlist van welke artiest (2025)?",
@@ -552,10 +622,12 @@
  "2026": {
   "T1 Tafelronde 1": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2026-t1-1.jpg"
    },
    "2": {
-    "q": "Blondines in K3 (voornaam volstaat): Julia Boschman, Kathleen Aerts, Klaasje Meijer, ..."
+    "q": "Blondines in K3 (voornaam volstaat)?",
+    "img": "img/tafel/2026-t1-2.jpg"
    },
    "3": {
     "q": "Welke DJ zien we hier?",
@@ -570,16 +642,20 @@
     "img": "img/tafel/2026-t1-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival dit jaar? Roxy Dekker, James Arthur, Pommelien Thijs, MIKA, Pitbull"
+    "q": "Welk Belgisch festival dit jaar?",
+    "img": "img/tafel/2026-t1-6.jpg"
    },
    "7": {
-    "q": "Uit welk land? Girls in Hawaii, Aeroplane, Alice on the Roof, Ghinzu"
+    "q": "Uit welk land?",
+    "img": "img/tafel/2026-t1-7.jpg"
    },
    "8": {
-    "q": "Welke band? Maynard James Keenan, Adam Jones, Justin Chancellor, Danny Carey"
+    "q": "Welke band?",
+    "img": "img/tafel/2026-t1-8.jpg"
    },
    "9": {
-    "q": "Google translate van?"
+    "q": "Google translate van?",
+    "img": "img/tafel/2026-t1-9.jpg"
    },
    "10": {
     "q": "Setlist van welke band (2026)?",
@@ -588,10 +664,12 @@
   },
   "T2 Tafelronde 2": {
    "1": {
-    "q": "Openingszinnen uit welk nummer?"
+    "q": "Openingszinnen uit welk nummer?",
+    "img": "img/tafel/2026-t2-1.jpg"
    },
    "2": {
-    "q": "Nummers 1 Ultratop 2026: welk nummer ontbreekt? The Fate of Ophelia (Taylor Swift), Man I Need (Olivia Dean), I Just Might (Bruno Mars), So Easy (To Fall in Love) (Olivia Dean), Fever Dream (Alex Warren), Homewrecker (Sombr), I Knew It, I Knew You (Taylor Swift), My Body Isn't Ready (Sombr), Boston (Stella Lefty), Babydoll (Jamie Miller)"
+    "q": "Nummers 1 Ultratop 2026: welk nummer ontbreekt?",
+    "img": "img/tafel/2026-t2-2.jpg"
    },
    "3": {
     "q": "Albumcover van welke band?",
@@ -606,16 +684,20 @@
     "img": "img/tafel/2026-t2-5.jpg"
    },
    "6": {
-    "q": "Welk Belgisch festival? Marble Sounds, Suzanne Vega, John Legend, Alabama Shakes, Asaf Avidan"
+    "q": "Welk Belgisch festival?",
+    "img": "img/tafel/2026-t2-6.jpg"
    },
    "7": {
-    "q": "Uit welk land? Knife Party, NERVO, The Veronicas, The Cat Empire, Empire of the Sun"
+    "q": "Uit welk land?",
+    "img": "img/tafel/2026-t2-7.jpg"
    },
    "8": {
-    "q": "Welke band? Wimmeke Punk, Wim Aerts, Pieter Vreede, Berre Van Hoeylandt, Frank Van Laethem"
+    "q": "Welke band?",
+    "img": "img/tafel/2026-t2-8.jpg"
    },
    "9": {
-    "q": "Google translate van?"
+    "q": "Google translate van?",
+    "img": "img/tafel/2026-t2-9.jpg"
    },
    "10": {
     "q": "Setlist van welke artiest (2026)?",
