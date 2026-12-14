@@ -182,6 +182,17 @@ dialog.sheet .stat{background:var(--surface-container-lowest)}
 td.best{white-space:normal;min-width:160px}
 .sup.best a{color:inherit}
 
+/* home: kerncijfers als links, mijn ploeg, test jezelf */
+a.stat{text-decoration:none;max-width:220px}
+a.stat:hover{background:var(--surface-container-high)}
+.stat b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr.mine td{box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--accent),inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+.li.mine{box-shadow:inset 4px 0 0 var(--accent)}
+.li.mine .hl::after{content:' ⭐'}
+.chip.wrong{border-color:var(--accent);color:var(--accent-ink)}
+.chip:disabled{cursor:default;opacity:1}
+
 /* niveaulabels */
 .lbl{display:inline-flex;align-items:center;height:24px;font-size:12px;padding:0 8px;border-radius:var(--shape-s);font-weight:600;color:#fff;white-space:nowrap}
 .lbl.weggever{background:#2e7d52}.lbl.makkelijk{background:#3c7a64}.lbl.gemiddeld{background:#8a7420}.lbl.moeilijk{background:#a24a2e}.lbl.kraker{background:var(--accent-ink)}
