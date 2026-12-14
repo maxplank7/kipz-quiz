@@ -46,6 +46,7 @@
 
 ## Status
 - Matrix staat voorlopig uit (`MATRIX_ON = false` in `js/app.js`): geen menu, geen routes, geen kaart in Beheer. Code en data blijven.
+- Volgende editie staat voorlopig uit (`NEXT_ON = false` in `js/app.js`): geen Ploegen-pagina, geen kaart 'volgende editie' op Home, geen Editie-kaart in Beheer.
 - Huisstijl in light mode (wit/lichtgrijs, groen als tekstkleur, geel enkel als markering).
 - Dag 1 klaar: login met rollen, archief (9 edities), Hall of Fame, ploegprofielen, nummers zoeken, ploegen 2027, beheer (leden, editie, import, back-up json).
 - Dag 2 klaar: matrix. Regels gepubliceerd op 14/12/2026 via de Firebase CLI. Matrix 2026 nog niet geimporteerd (matrix staat nu toch uit).
@@ -57,5 +58,6 @@
 - Beamer (ingelogde laptop): live ranking ("stand na ronde X"), rollende lijst, eindstand-reveal met podium. Leden van het publiek kunnen afgeleid worden door tussenstanden: Maxim wil dit op de debrief bespreken, dus maak het aan/uit te zetten.
 - Na de quiz: Sander telt per fragment hoeveel ploegen artiest/titel juist hadden; app moet dat kunnen invoeren en een forumpost genereren.
 **Dag 4**: voorraad, kosten, resultaat, export naar xlsx, bestelling volgend jaar (marge 30%).
-**Later**: draaiboek/taken, vrijwilligers, inschrijvingspagina met wachtlijst, feedbackformulier, publiek archief.
+**Later**: ploegen die doorstarts van elkaar zijn (andere naam, zelfde ploeg) aan elkaar koppelen. Sander levert de lijst; aanvullen in `ALIAS` van `tools/add_forum_history.py` of als apart veld in de data.
+**Later ook**: draaiboek/taken, vrijwilligers, inschrijvingspagina met wachtlijst, feedbackformulier, publiek archief.
 - De oude kassa- en score-app blijven in 2027 als reserve.

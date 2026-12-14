@@ -61,7 +61,7 @@ function renderLogin() {
   $('#nav').hidden = true; $('#userBtn').hidden = true;
   app.innerHTML = `<div class="login">
     <div class="big">KIPZ<span>.</span></div>
-    <p class="muted">De quiz-app van het KIPZ-team: archief, ploegen en straks kassa en jury.</p>
+    <p class="muted">De quiz-app van het KIPZ-team: tien jaar KIPZ-archief, en straks kassa en jury.</p>
     <button class="btn" id="loginBtn">Inloggen met Google</button></div>`;
   $('#loginBtn').onclick = () => login().catch(e => toast('Inloggen mislukt: ' + e.code));
 }
@@ -75,11 +75,14 @@ function renderNoAccess(mail) {
 /* ---------- router ---------- */
 // Matrix staat voorlopig uit: zet op true om ze terug te tonen (menu, routes, beheer).
 const MATRIX_ON = false;
+// Volgende editie (2027: ploegen, editie aanmaken) staat voorlopig uit.
+const NEXT_ON = false;
 initMatrix({ S, app, esc, toast, $, loadEditions, loadSongs, isAdmin, addUnsub: f => unsub.push(f) });
 const routes = {
   ...(MATRIX_ON ? { matrix: viewMatrix, ronde: viewRonde } : {}),
   '': viewHome, archief: viewArchief, editie: viewEditie, ploeg: viewPloeg,
-  nummers: viewNummers, ploegen: viewPloegen, beheer: viewBeheer
+  nummers: viewNummers, beheer: viewBeheer,
+  ...(NEXT_ON ? { ploegen: viewPloegen } : {})
 };
 async function route() {
   if (!S.role) return;
@@ -101,7 +104,7 @@ async function viewHome() {
   const last = arch[0];
   app.innerHTML = `
     <h1>Hallo ${esc(S.user.displayName?.split(' ')[0] || '')} 👋</h1>
-    ${act ? `<div class="card" style="border-color:var(--red)">
+    ${!NEXT_ON ? '' : act ? `<div class="card" style="border-color:var(--red)">
       <span class="pill red">volgende editie</span>
       <div class="year" style="margin-top:.4rem">${act.year}</div>
       <div class="title">${esc(act.title)}</div>
@@ -299,11 +302,11 @@ async function viewBeheer() {
         <div id="members"></div>
         <div class="row" style="margin-top:.6rem"><input id="mm" placeholder="gmail-adres" style="flex:1;min-width:160px"><input id="mn" placeholder="Naam" style="width:110px">
         <button class="btn small" id="madd">+</button></div></div>
-      <div class="card"><h2>Editie</h2>${act ? `<p>Actief: <b>${act.year} · ${esc(act.title)}</b></p>` : '<p class="muted">Geen actieve editie.</p>'}
+      ${NEXT_ON ? `<div class="card"><h2>Editie</h2>${act ? `<p>Actief: <b>${act.year} · ${esc(act.title)}</b></p>` : '<p class="muted">Geen actieve editie.</p>'}
         <div class="row"><input id="ey" type="number" placeholder="Jaar" style="width:90px" value="${act?.year || new Date().getFullYear() + 1}">
         <input id="et" placeholder="Titel" style="flex:1;min-width:140px" value="${esc(act?.title || 'The Greatest KIPZ')}"></div>
         <div class="row" style="margin-top:.5rem"><input id="ed" type="date" value="${esc(act?.date || '')}"><input id="ev" placeholder="Zaal" value="${esc(act?.venue || 'OC Velzeke')}" style="flex:1"></div>
-        <button class="btn small" id="esave" style="margin-top:.6rem">Bewaren</button></div>
+        <button class="btn small" id="esave" style="margin-top:.6rem">Bewaren</button></div>` : ''}
       <div class="card"><h2>Archief</h2><p class="small muted">Importeert edities 2017–2026, eindstanden 2017–2026 (scores per ronde vanaf 2022) en alle nummers met hoeveel ploegen het juist hadden. Veilig om opnieuw te draaien: overschrijft het archief.</p>
         <p>Nu: <b>${eds.filter(e => e.status === 'archief').length}</b> edities in het archief.</p>
         <button class="btn small" id="imp">Archief importeren</button></div>
@@ -331,7 +334,7 @@ async function viewBeheer() {
     await setDoc(doc(db, 'members', m), { name: $('#mn').value.trim(), role: 'lid', added: serverTimestamp() });
     $('#mm').value = ''; $('#mn').value = ''; toast('Lid toegevoegd');
   };
-  $('#esave').onclick = async () => {
+  if ($('#esave')) $('#esave').onclick = async () => {
     const y = parseInt($('#ey').value, 10); if (!y) return toast('Jaar invullen');
     await setDoc(doc(db, 'editions', String(y)), { year: y, title: $('#et').value.trim(), date: $('#ed').value || null, venue: $('#ev').value.trim(), status: 'voorbereiding' }, { merge: true });
     S.editions = null; toast('Editie bewaard'); viewBeheer();

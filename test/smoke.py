@@ -17,9 +17,9 @@ async def main():
         await pg.route('**/*',handle)
         await pg.goto('http://app/index.html#/beheer'); await pg.wait_for_timeout(500)
         await pg.click('#imp'); await pg.wait_for_timeout(700)
-        await pg.fill('#ey','2027'); await pg.click('#esave'); await pg.wait_for_timeout(400)
-        # matrix staat uit (MATRIX_ON = false in js/app.js)
+        # matrix en volgende editie staan uit (MATRIX_ON, NEXT_ON in js/app.js)
         assert await pg.locator('#impM').count()==0 and await pg.locator('nav a[href="#/matrix"]').count()==0
+        assert await pg.locator('#esave').count()==0 and await pg.locator('nav a[href="#/ploegen"]').count()==0
         await pg.evaluate("location.hash='#/editie/2017'"); await pg.wait_for_timeout(600)
         assert await pg.locator('#tab tbody tr').count()==26, 'eindstand 2017'
         await pg.screenshot(path='/tmp/editie2017.png')
