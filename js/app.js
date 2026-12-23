@@ -21,7 +21,9 @@ const isMember = () => S.role === 'admin' || S.role === 'lid';
 async function loadEditions(force) {
   if (S.editions && !force) return S.editions;
   const [snap, lsnap] = await Promise.all([getDocs(collection(db, 'editions')), getDocs(collection(db, 'teamLinks')).catch(() => ({ docs: [] }))]);
-  S.links = Object.fromEntries(lsnap.docs.map(d => [d.id, d.data().to]));
+  S.links = Object.fromEntries(lsnap.docs.filter(d => d.data().to).map(d => [d.id, d.data().to]));
+  // gekozen hoofdnaam per hoofdploeg (teamLinks/{key hoofdploeg}.name)
+  S.mainNames = Object.fromEntries(lsnap.docs.filter(d => !d.data().to && d.data().name).map(d => [d.id, d.data().name]));
   S.editions = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.year - a.year);
   // gekoppelde ploegen (doorstarts, andere schrijfwijze) krijgen één key
   for (const e of S.editions) {
@@ -36,6 +38,8 @@ function canon(k) {
   while (S.links?.[k] && !seen.has(k)) { seen.add(k); k = S.links[k]; }
   return k;
 }
+// de gekozen hoofdnaam, zolang die nog bij de ploeg hoort; anders de recentste naam
+const mainName = (k, names, recent) => { const n = S.mainNames?.[k]; return n && [...names].includes(n) ? n : recent; };
 // alle ploegen ooit, samengevoegd volgens de koppelingen
 function allTeams(eds) {
   const T = {};
@@ -48,6 +52,7 @@ function allTeams(eds) {
       const p = pct(t.total, e.maxPoints); if (p != null && (r.best == null || p > r.best)) r.best = p;
     }
   }
+  Object.values(T).forEach(r => { r.name = mainName(r.key, r.names, r.name); });
   return Object.values(T);
 }
 async function loadSongs() {
@@ -725,7 +730,8 @@ async function viewPloeg(k) {
     ts.forEach(t => rows.push({ e, t }));
     if (!ts.length && !e.ranking?.length && (e.winnerKey === k)) rows.push({ e, t: { name: e.winner, rank: 1, total: e.winScore } });
   }
-  const name = rows[0]?.t.name || k;
+  const allNames = [...new Set(rows.map(r => r.t.name))];
+  const name = mainName(k, allNames, rows[0]?.t.name || k);
   const seenK = new Set([key(name)]);
   const others = rows.map(r => r.t.name).filter(n => !seenK.has(key(n)) && seenK.add(key(n)));
   // namen per eigen key, voor de lijst met koppelingen
@@ -748,6 +754,7 @@ async function viewPloeg(k) {
       <span class="body"><span class="hl" style="display:block">${esc(e.title)}</span>
         <span class="sup" style="display:block">${key(t.name) !== key(name) ? 'als ' + esc(t.name) + ' · ' : ''}${t.total ?? ''} punten · ${fmtPct(pct(t.total, e.maxPoints))}</span></span>
       <span class="trail"><b>${t.rank}</b>van ${e.teams ?? '?'}</span></a>`).join('')}</div>`)}
+    ${isMember() && allNames.length > 1 ? `<p><label class="small muted">Hoofdnaam: <select id="mainname" style="max-width:100%">${allNames.map(n => `<option ${n === name ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></p>` : ''}
     ${linked.length ? `<h2>Gekoppeld</h2>
       <p class="muted small">Deze ploegen tellen mee als ${esc(name)}.</p>
       <div class="list">${linked.map(f => `<div class="li two"><span class="body"><span class="hl" style="display:block">${esc(nameOf[f]?.name || f)}</span>
@@ -756,6 +763,12 @@ async function viewPloeg(k) {
     ${isMember() ? `<p class="muted small" style="margin-top:16px">Is dit dezelfde ploeg als een andere (doorstart of andere naam)? Koppel ze via <a href="#/ploegen">Ploegen</a>.</p>` : ''}`;
   mountTeamChart(rows);
   $('#mybtn').onclick = () => { MY.set(isMine ? null : k); toast(isMine ? 'Niet meer gevolgd' : `${name} is nu je ploeg`); viewPloeg(k); };
+  if ($('#mainname')) $('#mainname').onchange = async ev => {
+    const n = ev.target.value;
+    try { await setDoc(doc(db, 'teamLinks', k), { name: n, by: S.scorerName, at: serverTimestamp() }); }
+    catch (e) { toast('Bewaren mislukt: ' + e.code); ev.target.value = name; return; }
+    S.editions = null; toast(`Hoofdnaam is nu ${n}`); viewPloeg(k);
+  };
   app.onclick = async ev => {
     const f = ev.target.dataset?.unlink; if (!f || !isMember()) return;
     if (!confirm(`${nameOf[f]?.name || f} ontkoppelen?`)) return;
@@ -824,6 +837,7 @@ async function viewAllePloegen() {
     ev.target.disabled = true;
     const b = writeBatch(db);
     others.forEach(t => b.set(doc(db, 'teamLinks', t.key), { to: main, by: S.scorerName, at: serverTimestamp() }));
+    b.set(doc(db, 'teamLinks', main), { name: picked.find(t => t.key === main).name, by: S.scorerName, at: serverTimestamp() });
     await b.commit();
     toast(`${others.length + 1} ploegen gekoppeld`);
     S.editions = null;
